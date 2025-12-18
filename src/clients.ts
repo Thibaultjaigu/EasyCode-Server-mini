@@ -639,20 +639,18 @@ function convertToGeminiFormat(
     vertexRequest.generationConfig = {};
   }
 
-  // 🆕 处理 thinkingConfig
+  // 处理 thinkingConfig
   // 优先使用客户端传入的 thinkingConfig
   const clientThinkingConfig = (request.generationConfig as any)?.thinkingConfig;
   if (clientThinkingConfig) {
     // 客户端明确设置了 thinkingConfig，使用客户端的配置
     vertexRequest.generationConfig.thinkingConfig = clientThinkingConfig;
-    console.log('[Gemini] 使用客户端 thinkingConfig:', clientThinkingConfig);
   } else if (request.stream && modelName && isThinkingEnabledModel(modelName)) {
     // 客户端没有设置，且满足条件，自动启用思考过程
     vertexRequest.generationConfig.thinkingConfig = {
       includeThoughts: true,
       thinkingBudget: -1  // -1 表示动态思考预算，让模型自行决定
     };
-    console.log('[Gemini] 自动启用思考过程（流式模式）', { model: modelName });
   }
 
   // 处理 tools - 需要清理不支持的字段
@@ -1027,11 +1025,8 @@ async function generateAccessTokenFromServiceAccount(credentialsData: any): Prom
   const cacheKey = credentialsData.client_email;
   const cached = tokenCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
-    console.log('[Vertex Auth] Using cached access token');
     return cached.token;
   }
-
-  console.log('[Vertex Auth] Generating access token from service account credentials');
 
   try {
     // 使用 google-auth-library 的 JWT 类
@@ -1045,7 +1040,6 @@ async function generateAccessTokenFromServiceAccount(credentialsData: any): Prom
         scopes: ['https://www.googleapis.com/auth/cloud-platform']
       });
       jwtClients.set(cacheKey, jwtClient);
-      console.log('[Vertex Auth] JWT client created for:', credentialsData.client_email);
     }
 
     // 获取访问令牌
@@ -1062,10 +1056,8 @@ async function generateAccessTokenFromServiceAccount(credentialsData: any): Prom
       expiresAt: Date.now() + 3540000 // 提前 60 秒过期（3600 - 60）
     });
 
-    console.log('[Vertex Auth] Access token obtained successfully (expires in ~1 hour)');
     return accessToken;
   } catch (error) {
-    console.error('[Vertex Auth] Failed to generate access token:', error);
     throw new Error(
       `Failed to generate access token from service account: ` +
       (error instanceof Error ? error.message : String(error))
@@ -1093,7 +1085,6 @@ async function getVertexAccessToken(credential: any): Promise<string> {
       const token = await generateAccessTokenFromServiceAccount(credential.credentialsData);
       return token;
     } catch (error) {
-      console.error('[Vertex Auth] Failed to generate token from service account:', error);
       throw new Error(
         'Vertex AI authentication failed: ' +
         'Could not generate access token from service account credentials. ' +
@@ -1103,18 +1094,12 @@ async function getVertexAccessToken(credential: any): Promise<string> {
   }
 
   // 都不可用
-  console.error('[Vertex Auth] No valid authentication method available');
   throw new Error(
     'Vertex AI authentication failed: ' +
     'No API key configured and service account credentials not available. ' +
     'Please set GOOGLE_API_KEY in .env or ensure service account JSON files exist.'
   );
 }
-
-import * as fs from 'fs';
-import * as path from 'path';
-
-// ... existing imports ...
 
 /**
  * 调用 Vertex AI API
@@ -1131,24 +1116,6 @@ async function callVertexAPI(
     requestId,
     stream: request.stream,
   });
-
-  // 调试：打印 Vertex AI 请求体（特别是 tools）
-  console.log(`[Vertex API] Request Body for ${modelName}:`, JSON.stringify(vertexRequest, null, 2));
-
-  // 🆕 将转换后的请求写入文件以便调试
-  try {
-    const debugDir = path.join(process.cwd(), '.deepvcode', 'debug');
-    if (!fs.existsSync(debugDir)) {
-      fs.mkdirSync(debugDir, { recursive: true });
-    }
-    fs.writeFileSync(
-      path.join(debugDir, `vertex_request_${requestId}.json`),
-      JSON.stringify(vertexRequest, null, 2)
-    );
-    console.log(`[Debug] Vertex request saved to .deepvcode/debug/vertex_request_${requestId}.json`);
-  } catch (e) {
-    console.error('[Debug] Failed to save vertex request to file:', e);
-  }
 
   // 从配置管理器获取 Vertex AI 凭证和项目 ID
   const vertexConfig = configManager.getVertexConfig();
@@ -1185,8 +1152,6 @@ async function callVertexAPI(
 
   const endpoint = `/v1/projects/${projectId}/locations/${location}/publishers/${publisher}/models/${actualModelId}:${method}${sseParam}`;
 
-  console.log(`[Vertex API] Using model ID: ${actualModelId}, publisher: ${publisher}, location: ${location}, method: ${method}`);
-
   const response = await fetch(`${domain}${endpoint}`, {
     method: 'POST',
     headers: {
@@ -1195,16 +1160,6 @@ async function callVertexAPI(
     },
     body: JSON.stringify(vertexRequest),
   });
-
-  if (!request.stream && response.ok) {
-    try {
-      const clone = response.clone();
-      const text = await clone.text();
-      console.log(`[Vertex API] Raw Response for ${modelName}:`, text.substring(0, 5000));
-    } catch (e) {
-      console.error('[Vertex API] Failed to log raw response:', e);
-    }
-  }
 
   return response;
 }
@@ -1219,29 +1174,6 @@ async function callOpenRouterAPI(
 
   // 构建 OpenAI 格式的请求
   const openaiRequest = convertToOpenAIFormat(request, modelName);
-
-  console.log(`[OpenRouter API] Calling model: ${modelName}`, {
-    requestId,
-    stream: request.stream,
-  });
-
-  // 调试：打印 OpenAI 请求体（特别是 tools）
-  console.log(`[OpenRouter API] Request Body for ${modelName}:`, JSON.stringify(openaiRequest, null, 2));
-
-  // 🆕 将转换后的请求写入文件以便调试
-  try {
-    const debugDir = path.join(process.cwd(), '.deepvcode', 'debug');
-    if (!fs.existsSync(debugDir)) {
-      fs.mkdirSync(debugDir, { recursive: true });
-    }
-    fs.writeFileSync(
-      path.join(debugDir, `openrouter_request_${requestId}.json`),
-      JSON.stringify(openaiRequest, null, 2)
-    );
-    console.log(`[Debug] OpenRouter request saved to .deepvcode/debug/openrouter_request_${requestId}.json`);
-  } catch (e) {
-    console.error('[Debug] Failed to save openrouter request to file:', e);
-  }
 
   // 从配置管理器获取 OpenRouter API 密钥
   const openRouterConfig = configManager.getOpenRouterConfig();
@@ -1422,7 +1354,7 @@ function convertOpenAIResponseToUnified(
         try {
           args = JSON.parse(toolCall.function.arguments || '{}');
         } catch (e) {
-          console.warn('[OpenAI Response] Failed to parse tool call arguments:', e);
+          // Ignore parsing errors, continue with empty args
         }
 
         parts.push({
@@ -1508,7 +1440,6 @@ export async function handleStreamResponse(
       if (line.startsWith('data: ')) {
         const dataStr = line.substring(6);
         if (dataStr === '[DONE]') {
-          console.log('[Stream] Complete');
           continue;
         }
 
@@ -1517,11 +1448,7 @@ export async function handleStreamResponse(
 
           if (format === 'openai') {
             // 转换 OpenAI 流式格式
-            const chunk = convertOpenAIStreamChunk(json);
-            console.log('[Stream] Chunk received:', JSON.stringify(chunk).substring(0, 100));
-          } else {
-            // Vertex AI 流式格式已经是标准格式
-            console.log('[Stream] Chunk received:', JSON.stringify(json).substring(0, 100));
+            convertOpenAIStreamChunk(json);
           }
         } catch (e) {
           // 忽略解析错误

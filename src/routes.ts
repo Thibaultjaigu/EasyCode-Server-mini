@@ -239,7 +239,6 @@ function convertClaudeStreamChunk(claudeChunk: any, state: ClaudeStreamState): S
           try {
             args = JSON.parse(toolCall.partialJson);
           } catch (e) {
-            console.warn('[Claude Stream] Failed to parse tool call args:', e);
             args = {};
           }
         }
@@ -495,36 +494,13 @@ export interface ApiResponse<T = any> {
  *   "usageMetadata": {...}
  * }
  */
-import * as fs from 'fs';
-import * as path from 'path';
-
-// ... existing imports ...
-
 router.post('/v1/chat/messages', async (req: Request, res: Response) => {
   const requestId = `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
   try {
-    // 🆕 规范化请求格式（支持 GenAI config 格式）
+    // 规范化请求格式（支持 GenAI config 格式）
     const rawRequest = req.body as UnifiedChatRequest;
     const request = normalizeRequest(rawRequest);
-
-    // 调试：打印请求参数
-    console.log('[Chat] Request:', JSON.stringify(request, null, 2));
-
-    // 🆕 将请求写入文件以便调试
-    try {
-      const debugDir = path.join(process.cwd(), '.deepvcode', 'debug');
-      if (!fs.existsSync(debugDir)) {
-        fs.mkdirSync(debugDir, { recursive: true });
-      }
-      fs.writeFileSync(
-        path.join(debugDir, `request_${requestId}.json`),
-        JSON.stringify(request, null, 2)
-      );
-      console.log(`[Debug] Request saved to .deepvcode/debug/request_${requestId}.json`);
-    } catch (e) {
-      console.error('[Debug] Failed to save request to file:', e);
-    }
 
     // 1. 验证请求
     const validation = validateChatRequest(request);
@@ -552,12 +528,10 @@ router.post('/v1/chat/messages', async (req: Request, res: Response) => {
     };
 
     // 4. 调用 AI API
-    console.log(`[Chat] Calling ${modelConfig.api_format} API for model: ${request.model}`);
     const apiResponse = await callAIAPI(apiContext);
 
     if (!apiResponse.ok) {
       const errorText = await apiResponse.text();
-      console.error(`[Chat] API error: ${apiResponse.status}`, errorText);
       return res.status(apiResponse.status).json(
         createErrorResponse(`API error: ${errorText.substring(0, 200)}`)
       );
@@ -570,7 +544,6 @@ router.post('/v1/chat/messages', async (req: Request, res: Response) => {
     // 6. 返回统一格式的响应
     res.json(unifiedResponse);
   } catch (error) {
-    console.error('[Chat] Error:', error);
     res.status(500).json(
       createErrorResponse(error instanceof Error ? error.message : 'Internal server error')
     );
@@ -613,38 +586,9 @@ router.post('/v1/chat/stream', async (req: Request, res: Response) => {
   };
 
   try {
-    // 🆕 规范化请求格式（支持 GenAI config 格式）
+    // 规范化请求格式（支持 GenAI config 格式）
     const rawRequest = req.body as UnifiedChatRequest;
     const request = normalizeRequest(rawRequest);
-
-    // 调试：打印请求参数
-    console.log('[Stream] Request:', JSON.stringify(request, null, 2));
-
-    // 🆕 将请求写入文件以便调试
-    try {
-      const debugDir = path.join(process.cwd(), '.deepvcode', 'debug');
-      if (!fs.existsSync(debugDir)) {
-        fs.mkdirSync(debugDir, { recursive: true });
-      }
-      fs.writeFileSync(
-        path.join(debugDir, `stream_request_${requestId}.json`),
-        JSON.stringify(request, null, 2)
-      );
-      console.log(`[Debug] Stream request saved to .deepvcode/debug/stream_request_${requestId}.json`);
-    } catch (e) {
-      console.error('[Debug] Failed to save stream request to file:', e);
-    }
-
-    // 调试：打印规范化后的请求
-    console.log('[Stream] Normalized request:', {
-      model: request.model,
-      hasSystemInstruction: !!request.systemInstruction,
-      hasTools: !!request.tools,
-      toolsCount: request.tools?.length || 0,
-      hasToolConfig: !!request.toolConfig,
-      hasGenerationConfig: !!request.generationConfig,
-      stream: request.stream
-    });
 
     // 1. 验证请求
     const validation = validateChatRequest(request);
@@ -687,12 +631,10 @@ router.post('/v1/chat/stream', async (req: Request, res: Response) => {
     res.setHeader('Connection', 'keep-alive');
 
     // 5. 调用 AI API（流式）
-    console.log(`[Stream] Calling ${modelConfig.api_format} stream API for model: ${request.model}`);
     const apiResponse = await callAIAPI(apiContext);
 
     if (!apiResponse.ok) {
       const errorText = await apiResponse.text();
-      console.error(`[Stream] API error: ${apiResponse.status}`, errorText);
       res.write(`data: ${JSON.stringify(createErrorResponse(`API error: ${errorText.substring(0, 200)}`))}\n\n`);
       res.write('data: [DONE]\n\n');
       res.end();
@@ -736,15 +678,6 @@ router.post('/v1/chat/stream', async (req: Request, res: Response) => {
             try {
               const json = JSON.parse(dataStr);
 
-              // 🆕 Log raw chunk for debugging
-              if (isClaude) {
-                 console.log(`[Stream] Raw Claude Chunk:`, JSON.stringify(json).substring(0, 500));
-              } else if (modelConfig.api_format === 'openai') {
-                 console.log(`[Stream] Raw OpenAI Chunk:`, JSON.stringify(json).substring(0, 500));
-              } else {
-                 console.log(`[Stream] Raw Gemini Chunk:`, JSON.stringify(json).substring(0, 500));
-              }
-
               // 将 API 响应转换为统一 SSE 格式
               let unifiedChunk: StreamingChunk | null = null;
 
@@ -763,7 +696,6 @@ router.post('/v1/chat/stream', async (req: Request, res: Response) => {
                 res.write(`data: ${JSON.stringify(unifiedChunk)}\n\n`);
               }
             } catch (parseError) {
-              console.warn('[Stream] Failed to parse chunk:', parseError);
               // 忽略解析错误，继续处理下一个块
             }
           }
@@ -773,13 +705,11 @@ router.post('/v1/chat/stream', async (req: Request, res: Response) => {
       res.write('data: [DONE]\n\n');
       res.end();
     } catch (streamError) {
-      console.error('[Stream] Stream processing error:', streamError);
       res.write(`data: ${JSON.stringify(createErrorResponse('Stream processing error'))}\n\n`);
       res.write('data: [DONE]\n\n');
       res.end();
     }
   } catch (error) {
-    console.error('[Stream] Error:', error);
     res.setHeader('Content-Type', 'text/event-stream');
     const errorData = createErrorResponse(
       error instanceof Error ? error.message : 'Internal server error'
@@ -1077,8 +1007,8 @@ router.get('/web-api/models/stats/summary', (req: Request, res: Response) => {
  *   "user": {
  *     "openId": "4b6fe175-e11b-422b-921d-61570f98e979",
  *     "userId": "4b6fe175-e11b-422b-921d-61570f98e979",
- *     "name": "biao yang",
- *     "email": "yangbiao0514@gmail.com",
+ *     "name": "xiao yang",
+ *     "email": "xiaoyang@gmail.com",
  *     "avatar": "...",
  *     "permissions": ["user"]
  *   }
@@ -1121,12 +1051,12 @@ router.post('/auth/jwt/deepvlab-login', (req: Request, res: Response) => {
       iat: now,
       jti: 'test_jti_' + Math.random().toString(36).substr(2, 12),
       user: {
-        userUuid: 'bdc71657-8ee4-11f0-a6c8-4201c0a80007',
-        openId: '4b6fe175-e11b-422b-921d-61570f98e979',
+        userUuid: 'bdc71657-8ee4-11f0-a6c8-4201cxxx0007',
+        openId: '4b6fe175-e11b-422b-921d-6xxxxf98e979',
         userId: user_id,
         name: 'biao yang',
         email: 'yangbiao0514@gmail.com',
-        avatar: 'https://lh3.googleusercontent.com/a/ACg8ocJGv83mM9HeyJaFUzc8cBpUtycqvJpjcbZ0U20rCRR8_b-J6g=s96-c'
+        avatar: 'https://lh3.googleusercontent.com/a/ACg8ocJGv8zc8cBpUtycqvJpjcbZ0U20rCRR8_b-J6g=s96-c'
       },
       session: {
         sessionId: 'test_session_' + Math.random().toString(36).substr(2, 8),
@@ -1188,7 +1118,6 @@ router.post('/auth/jwt/deepvlab-login', (req: Request, res: Response) => {
     });
 
   } catch (error) {
-    console.error('[DeepVLabLogin] Error:', error);
     res.status(500).json({
       success: false,
       error: 'Internal server error',
@@ -1247,8 +1176,6 @@ router.post('/v1/chat/count-tokens', (req: Request, res: Response) => {
       });
     }
 
-    console.log(`[CountTokens] Model: ${model}, Contents count: ${contents.length}, Has tools: ${!!tools}`);
-
     // 返回固定的 Mock Token 计数响应
     // 实际生产环境应该根据真实的 token 计数逻辑返回动态数据
     res.json({
@@ -1258,7 +1185,6 @@ router.post('/v1/chat/count-tokens', (req: Request, res: Response) => {
     });
 
   } catch (error) {
-    console.error('[CountTokens] Error:', error);
     res.status(500).json({
       error: 'Internal server error',
       code: 'INTERNAL_ERROR'

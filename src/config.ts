@@ -104,7 +104,6 @@ class ConfigManager {
           const projectId = credentialsData.project_id;
 
           if (!projectId) {
-            console.warn(`[Config] Vertex credentials file ${credPath} missing project_id`);
             continue;
           }
 
@@ -113,13 +112,9 @@ class ConfigManager {
             credentialsPath: absolutePath,
             credentialsData
           });
-
-          console.log(`[Config] Loaded Vertex credentials for project: ${projectId}`);
-        } else {
-          console.warn(`[Config] Vertex credentials file not found: ${credPath}`);
         }
       } catch (error) {
-        console.error(`[Config] Failed to load Vertex credentials from ${credPath}:`, error);
+        // Ignore errors in loading individual credentials
       }
     }
 
@@ -136,12 +131,6 @@ class ConfigManager {
   private loadOpenRouterConfig(): OpenRouterConfig {
     const apiKey = process.env.OPENROUTER_API_KEY || '';
     const enabled = apiKey.length > 0 && process.env.OPENROUTER_ENABLED !== 'false';
-
-    if (enabled) {
-      console.log('[Config] OpenRouter is enabled');
-    } else {
-      console.warn('[Config] OpenRouter is disabled - no API key found');
-    }
 
     return {
       enabled,
@@ -247,12 +236,7 @@ class ConfigManager {
    * Print configuration summary (safe for logging - omits sensitive keys)
    */
   printSummary(): void {
-    console.log('\n=== DVCode Proxy Configuration ===');
-    console.log(`Server: ${this.config.server.host}:${this.config.server.port}`);
-    console.log(`Environment: ${this.config.server.env}`);
-    console.log(`Vertex AI: ${this.config.vertex.enabled ? 'enabled' : 'disabled'} (${this.config.vertex.credentials.length} credentials)`);
-    console.log(`OpenRouter: ${this.config.openRouter.enabled ? 'enabled' : 'disabled'}`);
-    console.log('====================================\n');
+    // Configuration summary logging removed
   }
 }
 

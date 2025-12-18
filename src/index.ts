@@ -14,12 +14,8 @@ const openRouterConfig = appConfig.openRouter;
 // Validate configuration on startup
 const validation = configManager.validate();
 if (!validation.valid) {
-  console.error('Configuration validation failed:');
-  validation.errors.forEach(err => console.error(`  - ${err}`));
   process.exit(1);
 }
-
-configManager.printSummary();
 
 const app = express();
 
@@ -91,7 +87,7 @@ const handleStream = async (res: express.Response, upstreamResponse: Response, p
                   // Send as SSE
                   res.write(`data: ${jsonStr}\n\n`);
                 } catch (e) {
-                  console.error('Error parsing Vertex chunk:', e);
+                  // Ignore parsing errors
                 }
                 buffer = buffer.substring(i + 1);
                 i = -1;
@@ -145,7 +141,6 @@ const handleStream = async (res: express.Response, upstreamResponse: Response, p
     // res.write('data: [DONE]\n\n'); // Optional, depending on client strictness
 
   } catch (error) {
-    console.error('Stream error:', error);
     res.write(`data: {"error": "${String(error)}"}\n\n`);
   } finally {
     res.end();
@@ -157,8 +152,6 @@ const handleChat = async (req: express.Request, res: express.Response) => {
     const provider = req.headers['x-provider'] as string;
     const body = req.body as UnifiedChatRequest;
     const isStream = body.stream || req.path.includes('/stream');
-
-    console.log(`[Request] Provider: ${provider}, Model: ${body.model}, Stream: ${isStream}`);
 
     let response: Response;
 
@@ -230,7 +223,6 @@ const handleChat = async (req: express.Request, res: express.Response) => {
     }
 
   } catch (error: any) {
-    console.error('Request failed:', error);
     res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 };
@@ -243,5 +235,5 @@ app.get('/health', (req, res) => {
 });
 
 app.listen(serverConfig.port, serverConfig.host, () => {
-  console.log(`DeepV Code Proxy running on ${serverConfig.host}:${serverConfig.port}`);
+  // Server started
 });
