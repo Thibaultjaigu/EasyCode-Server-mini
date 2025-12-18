@@ -67,6 +67,51 @@ npm run build
 npm start
 ```
 
+## 客户端连接
+
+### 配置后端服务器地址
+
+客户端需要通过环境变量 `DEEPX_SERVER_URL` 来指定后端服务器的地址。
+
+#### 步骤
+
+1. 打开客户端项目的 `package.json` 文件
+2. 找到 `DEEPX_SERVER_URL` 变量
+3. 将其替换为当前后端服务的域名或 IP 地址
+
+**示例：**
+
+```json
+{
+  "scripts": {
+    "xxxxx": "xxxxx  DEEPX_SERVER_URL=http://localhost:3001 your-dev-command",
+    "xxxxx": "xxxxx  DEEPX_SERVER_URL=https://your-server-domain.com your-build-command"
+  }
+}
+```
+
+### 重新构建客户端
+
+修改 `DEEPX_SERVER_URL` 后，**客户端必须重新 build** 才能使用新的服务器地址。
+
+```bash
+# 清除旧的构建产物
+npm run clean  # 如果项目支持此命令
+
+# 重新安装依赖（可选，如果之前修改了 package.json）
+npm install
+
+# 重新构建
+npm run build
+
+# 或者直接启动开发服务器
+npm run dev
+```
+
+**重要提示**：
+- 环境变量在构建时被注入到代码中，修改后必须重新 build 才能生效
+- 如果切换不同的后端服务器（如从本地切换到生产环境），需要重复以上步骤
+
 ## 接口说明
 
 - **POST `/v1/chat/messages`**: 统一聊天接口。
