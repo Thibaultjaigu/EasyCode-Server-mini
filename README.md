@@ -21,11 +21,11 @@ If you don't have an API Key, please contact us for enterprise cloud solutions. 
 
 ---
 
-This is a foundational service project for the **DeepV Code客户端**, serving as a lightweight AI proxy server that supports **Vertex AI** and **OpenRouter**.
+This is a foundational service project for the **DeepV Code Client**, serving as a lightweight AI proxy server that supports **Vertex AI** and **OpenRouter**.
 
 ## Project Overview
 
-This project aims to provide a unified AI interface access layer for DeepV Code客户端, handling authentication, request forwarding, and response format conversion for different AI providers (such as Google Vertex AI and OpenRouter).
+This project aims to provide a unified AI interface access layer for DeepV Code Client, handling authentication, request forwarding, and response format conversion for different AI providers (such as Google Vertex AI and OpenRouter).
 
 ### Key Features
 
