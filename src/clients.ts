@@ -1,6 +1,11 @@
 /**
- * DeepV Code Server - API 客户端集成
+ * DeepV Code Server - API Client Integration
+ * DeepV Code 服务器 - API 客户端集成
+ *
+ * Supports different AI providers (Vertex AI / OpenRouter)
  * 支持不同的 AI 提供商（Vertex AI / OpenRouter）
+ *
+ * Dynamically selects appropriate client for actual API calls based on model configuration
  * 根据模型配置动态选择合适的客户端进行实际 API 调用
  */
 
@@ -9,6 +14,7 @@ import { configManager } from './config.js';
 import { JWT } from 'google-auth-library';
 
 /**
+ * Model Configuration
  * 模型配置
  */
 export interface ModelConfig {
@@ -17,23 +23,37 @@ export interface ModelConfig {
   creditsPerRequest: number;
   available: boolean;
   maxToken: number;
-  api_format: 'vertex' | 'openai';  // vertex = Gemini + Claude via Vertex AI
-  provider?: string;                 // openrouter, vertex-ai, etc.
+  // vertex = Gemini + Claude via Vertex AI; openai = OpenAI API format
+  // vertex = Gemini + Claude via Vertex AI; openai = OpenAI API 格式
+  api_format: 'vertex' | 'openai';
+  // Provider name (e.g., openrouter, vertex-ai)
+  // 提供商名称（例如 openrouter, vertex-ai）
+  provider?: string;
   max_output_length?: number;
   config?: Record<string, any>;
-  vertexModelId?: string;            // 实际的 Vertex AI 模型 ID（用于 API 调用）
+  // Actual Vertex AI model ID (used for API calls)
+  // 实际的 Vertex AI 模型 ID（用于 API 调用）
+  vertexModelId?: string;
 }
 
 /**
+ * Model Database - Model Configuration Mapping
  * 模型数据库 - 模型配置映射
+ *
+ * Should be loaded from database in production, here for demo purposes
  * 实际应该从数据库加载，这里为演示用途
+ *
+ * Last updated: 2025-05-14
  * 最后更新: 2025-05-14
  */
 const MODEL_DATABASE: Record<string, ModelConfig> = {
   // ============================================
+  // Vertex AI Models (Claude + Gemini)
+  // ============================================
   // Vertex AI 模型 (Claude + Gemini)
   // ============================================
 
+  // Claude Models - Latest versions (2025)
   // Claude 模型 - 最新版本 (2025)
   'claude-sonnet-4@20250514': {
     name: 'claude-sonnet-4@20250514',
@@ -76,7 +96,9 @@ const MODEL_DATABASE: Record<string, ModelConfig> = {
     max_output_length: 8192,
   },
 
+  // Gemini Models - Latest versions (2025)
   // Gemini 模型 - 最新版本 (2025)
+  // Note: Gemini models use global region
   // 注意: Gemini 模型使用 global 区域
   'gemini-2.5-flash': {
     name: 'gemini-2.5-flash',
@@ -116,9 +138,12 @@ const MODEL_DATABASE: Record<string, ModelConfig> = {
   },
 
   // ============================================
+  // OpenRouter Models - Latest versions (2025)
+  // ============================================
   // OpenRouter 模型 - 最新版本 (2025)
   // ============================================
 
+  // OpenAI GPT Models
   // OpenAI GPT 模型
   'openai/gpt-5.1-codex': {
     name: 'openai/gpt-5.1-codex',
@@ -139,6 +164,7 @@ const MODEL_DATABASE: Record<string, ModelConfig> = {
     provider: 'openrouter',
   },
 
+  // X.AI Grok Models
   // X.AI Grok 模型
   'x-ai/grok-code-fast-1': {
     name: 'x-ai/grok-code-fast-1',
@@ -159,6 +185,7 @@ const MODEL_DATABASE: Record<string, ModelConfig> = {
     provider: 'openrouter',
   },
 
+  // MiniMax Models
   // MiniMax 模型
   'minimax/minimax-m2:free': {
     name: 'minimax/minimax-m2:free',
@@ -170,6 +197,7 @@ const MODEL_DATABASE: Record<string, ModelConfig> = {
     provider: 'openrouter',
   },
 
+  // Mistral Codestral Models
   // Mistral Codestral 模型
   'codestral-2': {
     name: 'codestral-2',
@@ -183,6 +211,7 @@ const MODEL_DATABASE: Record<string, ModelConfig> = {
 };
 
 /**
+ * Get model configuration
  * 获取模型配置
  */
 export function getModelConfig(modelName: string): ModelConfig | null {
@@ -190,6 +219,7 @@ export function getModelConfig(modelName: string): ModelConfig | null {
 }
 
 /**
+ * API Call Context Information
  * API 调用的上下文信息
  */
 export interface APICallContext {
@@ -201,7 +231,10 @@ export interface APICallContext {
 }
 
 /**
+ * Gemini models with thinking process support (Updated to 2025)
  * 支持思考过程的 Gemini 模型列表 (已更新至 2025)
+ *
+ * References parent project src/routes/chat/strategies/gemini.ts
  * 参考父项目 src/routes/chat/strategies/gemini.ts
  */
 const THINKING_ENABLED_MODELS = [
@@ -214,7 +247,10 @@ const THINKING_ENABLED_MODELS = [
 ];
 
 /**
+ * Sanitize parameters object, remove unsupported Vertex AI fields
  * 清理 parameters 对象，移除 Vertex AI 不支持的字段
+ *
+ * References parent project src/routes/chat/strategies/gemini.ts
  * 参考父项目 src/routes/chat/strategies/gemini.ts
  */
 function sanitizeParameters(params: any): any {
@@ -224,12 +260,14 @@ function sanitizeParameters(params: any): any {
 
   const sanitized: any = {};
 
+  // Keep only Vertex AI supported fields
   // 只保留 Vertex AI 支持的字段
   if (params.type) sanitized.type = params.type;
   if (params.description) sanitized.description = params.description;
   if (params.enum) sanitized.enum = params.enum;
   if (params.required) sanitized.required = params.required;
 
+  // Recursively process properties
   // 递归处理 properties
   if (params.properties && typeof params.properties === 'object') {
     sanitized.properties = {};
@@ -238,18 +276,23 @@ function sanitizeParameters(params: any): any {
     }
   }
 
+  // Handle items (array type)
   // 处理 items（数组类型）
   if (params.items) {
     sanitized.items = sanitizeParameters(params.items);
   }
 
+  // Note: Don't copy unsupported fields like $schema, additionalProperties, $ref
   // 注意：不复制 $schema, additionalProperties, $ref 等不支持的字段
 
   return sanitized;
 }
 
 /**
+ * Sanitize OpenAI/OpenRouter function parameters - strictly follow OpenAI schema specification
  * 清理 OpenAI/OpenRouter 函数参数 - 严格遵循 OpenAI schema 规范
+ *
+ * Consistent with parent project (deepx-code-server) implementation
  * 与父级项目 (deepx-code-server) 的实现保持一致
  */
 function sanitizeOpenAIFunctionParameters(params: any): any {

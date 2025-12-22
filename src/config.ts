@@ -9,6 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /**
  * Vertex AI Configuration
+ * Vertex AI 配置
  */
 export interface VertexConfig {
   enabled: boolean;
@@ -22,6 +23,7 @@ export interface VertexConfig {
 
 /**
  * OpenRouter Configuration
+ * OpenRouter 配置
  */
 export interface OpenRouterConfig {
   enabled: boolean;
@@ -32,6 +34,7 @@ export interface OpenRouterConfig {
 
 /**
  * Server Configuration
+ * 服务器配置
  */
 export interface ServerConfig {
   port: number;
@@ -44,6 +47,7 @@ export interface ServerConfig {
 
 /**
  * Application Configuration
+ * 应用程序配置
  */
 export interface AppConfig {
   server: ServerConfig;
@@ -54,6 +58,7 @@ export interface AppConfig {
 
 /**
  * Load and validate configuration
+ * 加载并验证配置
  */
 class ConfigManager {
   private config: AppConfig;
@@ -91,6 +96,7 @@ class ConfigManager {
 
   /**
    * Load Vertex AI configuration from credentials files
+   * 从凭证文件加载 Vertex AI 配置
    */
   private loadVertexConfig(): VertexConfig {
     // Check if Vertex is explicitly enabled via environment variable
@@ -144,6 +150,7 @@ class ConfigManager {
 
   /**
    * Load OpenRouter configuration from environment variables
+   * 从环境变量加载 OpenRouter 配置
    */
   private loadOpenRouterConfig(): OpenRouterConfig {
     // Check if OpenRouter is explicitly enabled via environment variable

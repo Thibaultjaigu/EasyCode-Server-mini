@@ -1,6 +1,9 @@
 /**
- * Internationalization (i18n) module
+ * Internationalization (i18n) Module
+ * 国际化 (i18n) 模块
+ *
  * Auto-detects language based on system locale
+ * 根据系统区域设置自动检测语言
  */
 
 type Language = 'en' | 'zh';
@@ -77,35 +80,44 @@ const messages: Record<Language, Messages> = {
 
 /**
  * Detect system language from locale
+ * 从区域设置检测系统语言
+ *
  * Checks LANG, LANGUAGE, LC_ALL environment variables
  * Also checks process.platform and Intl.DateTimeFormat
+ * 检查 LANG、LANGUAGE、LC_ALL 环境变量、process.platform 和 Intl.DateTimeFormat
  */
 export function detectLanguage(): Language {
   // Check environment variables (works on Linux, macOS, WSL)
+  // 检查环境变量（适用于 Linux、macOS、WSL）
   const langEnv = process.env.LANG || process.env.LANGUAGE || process.env.LC_ALL || '';
   if (langEnv.toLowerCase().startsWith('zh')) {
     return 'zh';
   }
 
   // Check Windows locale (e.g., "Chinese (Simplified)")
+  // 检查 Windows 区域设置（例如 "Chinese (Simplified)"）
   if (process.platform === 'win32') {
     try {
       // Use Intl API to get system language
+      // 使用 Intl API 获取系统语言
       const locale = new Intl.DateTimeFormat().resolvedOptions().locale;
       if (locale.startsWith('zh')) {
         return 'zh';
       }
     } catch (e) {
       // Fallback if Intl API fails
+      // Intl API 失败时回退
     }
   }
 
   // Default to English
+  // 默认为英文
   return 'en';
 }
 
 /**
  * Get messages for the detected language
+ * 获取检测到的语言的消息
  */
 export function getMessages(): Messages {
   const language = detectLanguage();
@@ -114,6 +126,7 @@ export function getMessages(): Messages {
 
 /**
  * Get specific message by key
+ * 通过键获取特定消息
  */
 export function getMessage(key: keyof Messages): string {
   const language = detectLanguage();
@@ -122,6 +135,7 @@ export function getMessage(key: keyof Messages): string {
 
 /**
  * Get all messages for a specific language
+ * 获取特定语言的所有消息
  */
 export function getMessagesForLanguage(language: Language): Messages {
   return messages[language];
@@ -129,5 +143,6 @@ export function getMessagesForLanguage(language: Language): Messages {
 
 /**
  * Get detected language
+ * 获取检测到的语言
  */
 export { Language };

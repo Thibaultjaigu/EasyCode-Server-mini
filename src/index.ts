@@ -9,6 +9,7 @@ import { configManager } from './config.js';
 import { getMessages } from './i18n.js';
 import apiRouter from './routes.js';
 
+// DEBUG logging utility
 // DEBUG 日志工具
 const DEBUG = process.env.DEBUG === 'true';
 function debugLog(label: string, data?: any) {
@@ -45,6 +46,7 @@ const app = express();
 app.use(cors({ origin: serverConfig.corsOrigin }));
 app.use(express.json({ limit: serverConfig.maxRequestSize }));
 
+// DEBUG middleware: log requests
 // DEBUG 中间件：记录请求
 app.use((req, res, next) => {
   debugLog(`→ ${req.method} ${req.path}`);
@@ -59,9 +61,11 @@ app.use((req, res, next) => {
     );
   }
 
+  // Save original json method
   // 保存原始的 json 方法
   const originalJson = res.json.bind(res);
 
+  // Intercept JSON response
   // 拦截 JSON 响应
   res.json = function(data: any) {
     const timestamp = new Date().toISOString();
@@ -73,6 +77,7 @@ app.use((req, res, next) => {
     return originalJson(data);
   };
 
+  // Intercept write method (for streaming responses)
   // 拦截 write 方法（用于流式响应）
   const originalWrite = res.write.bind(res);
   let streamDataCount = 0;
@@ -94,6 +99,7 @@ app.use((req, res, next) => {
   next();
 });
 
+// Register API routes
 // 注册 API 路由
 app.use(apiRouter);
 
@@ -101,6 +107,7 @@ const openRouterClient = new OpenRouterClient(openRouterConfig.baseUrl);
 const vertexClient = new VertexClient();
 
 // Helper to handle streaming response
+// 处理流式响应的辅助函数
 const handleStream = async (res: express.Response, upstreamResponse: Response, provider: 'vertex' | 'openrouter') => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -133,9 +140,13 @@ const handleStream = async (res: express.Response, upstreamResponse: Response, p
 
       if (provider === 'vertex') {
         // Vertex stream is already in Google format (array of JSON objects)
+        // Vertex 流已经是 Google 格式（JSON 对象数组）
         // But it might be raw JSON array elements, not SSE.
+        // 但可能是原始 JSON 数组元素，而不是 SSE。
         // Vertex REST API returns a JSON array stream: [ {...}, {...} ]
+        // Vertex REST API 返回 JSON 数组流: [ {...}, {...} ]
         // We need to parse this and convert to SSE "data: {...}"
+        // 我们需要解析这个并转换为 SSE "data: {...}"
 
         buffer += chunk;
 
@@ -181,10 +192,12 @@ const handleStream = async (res: express.Response, upstreamResponse: Response, p
         }
       } else {
         // OpenRouter (OpenAI format) -> Google Format SSE
+        // OpenRouter（OpenAI 格式）-> Google 格式 SSE
         // OpenRouter sends SSE: data: {...}
+        // OpenRouter 发送 SSE: data: {...}
         buffer += chunk;
         const lines = buffer.split('\n');
-        buffer = lines.pop() || ''; // Keep incomplete line
+        buffer = lines.pop() || ''; // Keep incomplete line / 保留不完整的行
 
         for (const line of lines) {
           if (line.startsWith('data: ')) {
@@ -195,12 +208,14 @@ const handleStream = async (res: express.Response, upstreamResponse: Response, p
             }
 
             // Extract finish_reason from chunk to pass to transformStreamChunk
+            // 从块中提取 finish_reason 传递给 transformStreamChunk
             let finishReason: string | undefined;
             try {
               const chunkObj = JSON.parse(dataStr);
               finishReason = chunkObj.choices?.[0]?.finish_reason;
             } catch (e) {
               // Parse error, continue without finish_reason
+              // 解析错误，继续而不使用 finish_reason
             }
 
             const googleChunk = openRouterClient.transformStreamChunk(dataStr, finishReason);
@@ -209,6 +224,7 @@ const handleStream = async (res: express.Response, upstreamResponse: Response, p
             }
           } else if (line.trim() !== '') {
              // Keep alive or other events, ignore or pass
+             // 心跳或其他事件，忽略或通过
           }
         }
       }
@@ -216,10 +232,13 @@ const handleStream = async (res: express.Response, upstreamResponse: Response, p
 
     if (provider === 'vertex') {
         // Vertex doesn't send [DONE] explicitly in JSON stream, so we append it
+        // Vertex 不在 JSON 流中显式发送 [DONE]，所以我们附加它
         // But only if we haven't already (logic above handles stream end)
+        // 但仅在我们还没有时（上面的逻辑处理流结束）
     }
     // Always end with [DONE] for SSE clients if not sent
-    // res.write('data: [DONE]\n\n'); // Optional, depending on client strictness
+    // 如果未发送，总是以 [DONE] 结束 SSE 客户端
+    // res.write('data: [DONE]\n\n'); // Optional, depending on client strictness / 可选，取决于客户端的严格程度
 
   } catch (error) {
     res.write(`data: {"error": "${String(error)}"}\n\n`);
@@ -228,6 +247,8 @@ const handleStream = async (res: express.Response, upstreamResponse: Response, p
   }
 };
 
+// Handle chat requests (both streaming and non-streaming)
+// 处理聊天请求（流式和非流式）
 const handleChat = async (req: express.Request, res: express.Response) => {
   try {
     const provider = req.headers['x-provider'] as string;

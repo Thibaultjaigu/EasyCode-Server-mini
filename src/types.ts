@@ -1,4 +1,7 @@
-// Google Generative AI Format Types
+/**
+ * Google Generative AI Format Types
+ * Google Generative AI 格式类型定义
+ */
 
 export interface Part {
   text?: string;
@@ -60,6 +63,10 @@ export interface UnifiedChatResponse {
   };
 }
 
+/**
+ * Vertex AI Credentials
+ * Vertex AI 凭证
+ */
 export interface VertexCredentials {
   project_id: string;
   private_key: string;

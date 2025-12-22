@@ -1,6 +1,11 @@
 /**
- * DeepV Code Server - API 路由定义
+ * DeepV Code Server - API Route Definitions
+ * DeepV Code 服务器 - API 路由定义
+ *
+ * Contains definitions and handlers for all API endpoints
  * 包含所有 API 端点的定义和处理
+ *
+ * Core features: Chat interface and model list interface
  * 核心功能: 聊天接口和模型列表接口
  */
 
@@ -24,6 +29,7 @@ import {
 
 const router = Router();
 
+// DEBUG logging utility
 // DEBUG 日志工具
 const DEBUG = process.env.DEBUG === 'true';
 function debugLog(label: string, data?: any) {
@@ -38,7 +44,11 @@ function debugLog(label: string, data?: any) {
 }
 
 /**
- * Claude 流式处理状态（用于累积工具调用参数和 token 统计）
+ * Claude Streaming State
+ * Claude 流式处理状态
+ *
+ * Used for accumulating tool call parameters and token statistics
+ * 用于累积工具调用参数和 token 统计
  */
 interface ClaudeStreamState {
   currentToolCall: {
@@ -54,6 +64,7 @@ interface ClaudeStreamState {
 }
 
 /**
+ * OpenAI Streaming State
  * OpenAI 流式处理状态
  */
 interface OpenAIStreamState {
@@ -66,16 +77,20 @@ interface OpenAIStreamState {
 }
 
 /**
+ * Clean tool call ID to ensure Claude required format
  * 清理工具调用ID，确保符合Claude要求的格式
  */
 function cleanToolUseId(id: string): string {
   if (!id) return 'tool_call_1';
+  // Replace disallowed characters with underscore
   // 替换不允许的字符为下划线
   let cleanId = id.replace(/[^a-zA-Z0-9_-]/g, '_');
+  // Ensure ID doesn't start with digit
   // 确保ID不以数字开头
   if (/^[0-9]/.test(cleanId)) {
     cleanId = 'tool_' + cleanId;
   }
+  // Ensure ID is not empty
   // 确保ID不为空
   if (!cleanId || cleanId.trim() === '') {
     cleanId = 'tool_call_1';
@@ -84,12 +99,14 @@ function cleanToolUseId(id: string): string {
 }
 
 /**
+ * Convert OpenAI/OpenRouter streaming response chunk to GenAI unified format
  * 转换 OpenAI/OpenRouter 流式响应块为 GenAI 统一格式
  */
 function convertOpenAIStreamChunk(openaiChunk: any, state: OpenAIStreamState): StreamingChunk | null {
   const choice = openaiChunk.choices?.[0];
   const delta = choice?.delta;
 
+  // Handle usage (OpenRouter may send in last chunk)
   // 处理 Usage (OpenRouter 可能会在最后一个 chunk 发送)
   if (openaiChunk.usage) {
     state.usage = openaiChunk.usage;
@@ -110,11 +127,13 @@ function convertOpenAIStreamChunk(openaiChunk: any, state: OpenAIStreamState): S
 
   const parts: any[] = [];
 
+  // 1. Handle text content
   // 1. 处理文本内容
   if (delta.content) {
     parts.push({ text: delta.content });
   }
 
+  // 2. Handle tool calls
   // 2. 处理工具调用 (tool_calls)
   if (delta.tool_calls && Array.isArray(delta.tool_calls)) {
     for (const tc of delta.tool_calls) {
@@ -138,6 +157,7 @@ function convertOpenAIStreamChunk(openaiChunk: any, state: OpenAIStreamState): S
         currentTC.arguments += tc.function.arguments;
       }
 
+      // Check if JSON is complete and send if so
       // 检查 JSON 是否完整，如果完整则发送
       if (currentTC.arguments.trim()) {
         try {
@@ -149,9 +169,11 @@ function convertOpenAIStreamChunk(openaiChunk: any, state: OpenAIStreamState): S
               args: args
             }
           });
+          // Remove from state after sending to avoid duplicates
           // 发送后从状态中移除，避免重复发送
           state.toolCalls.delete(index);
         } catch (e) {
+          // JSON is not yet complete, continue accumulating
           // JSON 尚不完整，继续累积
         }
       }
@@ -179,11 +201,13 @@ function convertOpenAIStreamChunk(openaiChunk: any, state: OpenAIStreamState): S
 }
 
 /**
+ * Convert Claude Anthropic streaming response chunk to GenAI unified format
  * 转换 Claude Anthropic 流式响应块为 GenAI 统一格式
  */
 function convertClaudeStreamChunk(claudeChunk: any, state: ClaudeStreamState): StreamingChunk | null {
   switch (claudeChunk.type) {
     case 'message_start':
+      // Message start, record input_tokens and cache tokens
       // 消息开始，记录 input_tokens 和缓存 tokens
       if (claudeChunk.message?.usage) {
         const usage = claudeChunk.message.usage;
@@ -194,6 +218,7 @@ function convertClaudeStreamChunk(claudeChunk: any, state: ClaudeStreamState): S
       return null;
 
     case 'content_block_start':
+      // Tool call start
       // 工具调用开始
       if (claudeChunk.content_block?.type === 'tool_use') {
         state.currentToolCall = {
@@ -204,6 +229,7 @@ function convertClaudeStreamChunk(claudeChunk: any, state: ClaudeStreamState): S
         };
         return null;
       }
+      // Text block start
       // 文本块开始
       if (claudeChunk.content_block?.type === 'text') {
         return null;
@@ -211,6 +237,7 @@ function convertClaudeStreamChunk(claudeChunk: any, state: ClaudeStreamState): S
       break;
 
     case 'content_block_delta':
+      // Text delta update
       // 文本增量更新
       if (claudeChunk.delta?.type === 'text_delta' && claudeChunk.delta?.text) {
         return {
@@ -223,30 +250,34 @@ function convertClaudeStreamChunk(claudeChunk: any, state: ClaudeStreamState): S
           }]
         };
       }
+      // Tool call parameters delta
       // 工具调用参数增量
       if (claudeChunk.delta?.type === 'input_json_delta' && state.currentToolCall) {
         state.currentToolCall.partialJson += claudeChunk.delta.partial_json || '';
 
+        // Try parsing JSON to mark if complete
         // 尝试解析JSON，标记是否完整
         if (state.currentToolCall.partialJson.trim()) {
           try {
             JSON.parse(state.currentToolCall.partialJson);
-            state.currentToolCall.isComplete = true; // JSON已完整
+            state.currentToolCall.isComplete = true; // JSON is complete / JSON已完整
           } catch (e) {
-            state.currentToolCall.isComplete = false; // JSON还不完整
+            state.currentToolCall.isComplete = false; // JSON is not yet complete / JSON还不完整
           }
         }
 
-        return null; // 累积中，暂不发送（等待content_block_stop）
+        return null; // Accumulating, don't send yet (wait for content_block_stop) / 累积中，暂不发送（等待content_block_stop）
       }
       break;
 
     case 'content_block_stop':
+      // Content block end - if tool call, send complete functionCall
       // 内容块结束 - 如果是工具调用，发送完整的 functionCall
       if (state.currentToolCall) {
         const toolCall = state.currentToolCall;
         let args = {};
 
+        // Only send functionCall when JSON parses successfully and marked as complete
         // 只有当JSON解析成功且标记为完整时，才发送functionCall
         if (toolCall.isComplete && toolCall.partialJson) {
           try {
@@ -278,6 +309,7 @@ function convertClaudeStreamChunk(claudeChunk: any, state: ClaudeStreamState): S
       return null;
 
     case 'message_stop':
+      // Message end
       // 消息结束
       return {
         candidates: [{
@@ -291,6 +323,7 @@ function convertClaudeStreamChunk(claudeChunk: any, state: ClaudeStreamState): S
       };
 
     case 'message_delta':
+      // Message delta, contains stop_reason and usage
       // 消息增量，包含 stop_reason 和 usage
       if (claudeChunk.usage?.output_tokens) {
         state.outputTokens = claudeChunk.usage.output_tokens;
@@ -310,6 +343,7 @@ function convertClaudeStreamChunk(claudeChunk: any, state: ClaudeStreamState): S
         }]
       };
 
+      // Add usage statistics
       // 添加 usage 统计
       if (state.inputTokens > 0 || state.outputTokens > 0) {
         const totalInput = state.inputTokens +
@@ -319,6 +353,7 @@ function convertClaudeStreamChunk(claudeChunk: any, state: ClaudeStreamState): S
           promptTokenCount: totalInput,
           candidatesTokenCount: state.outputTokens,
           totalTokenCount: totalInput + state.outputTokens,
+          // Cache-related fields
           // 缓存字段
           cachedContentTokenCount: state.cacheReadTokens,
           cacheReadInputTokens: state.cacheReadTokens,
@@ -333,14 +368,20 @@ function convertClaudeStreamChunk(claudeChunk: any, state: ClaudeStreamState): S
 }
 
 /**
+ * Convert Gemini Vertex AI streaming response chunk to GenAI unified format
  * 转换 Gemini Vertex AI 流式响应块为 GenAI 统一格式
+ *
+ * Handle text, functionCall, usageMetadata, etc.
  * 处理文本、functionCall、usageMetadata 等
+ *
+ * References parent project src/routes/chat/strategies/gemini.ts implementation
  * 参考父项目 src/routes/chat/strategies/gemini.ts 的实现
  */
 function convertGeminiStreamChunk(geminiChunk: any): StreamingChunk | null {
   const candidate = geminiChunk.candidates?.[0];
 
   if (!candidate) {
+    // May only contain usageMetadata
     // 可能只包含 usageMetadata
     if (geminiChunk.usageMetadata) {
       return {
@@ -362,6 +403,7 @@ function convertGeminiStreamChunk(geminiChunk: any): StreamingChunk | null {
 
   if (candidate.content?.parts) {
     for (const part of candidate.content.parts) {
+      // Handle tool calls (functionCall) - process first
       // 处理工具调用 (functionCall) - 优先处理
       if (part.functionCall) {
         const functionCallPart: any = {
@@ -371,6 +413,7 @@ function convertGeminiStreamChunk(geminiChunk: any): StreamingChunk | null {
           }
         };
 
+        // Preserve ID (if any) - generate unique ID if not present
         // 保留 ID（如果有）- 生成唯一 ID 如果没有
         if (part.functionCall.id) {
           functionCallPart.functionCall.id = part.functionCall.id;
@@ -378,6 +421,7 @@ function convertGeminiStreamChunk(geminiChunk: any): StreamingChunk | null {
           functionCallPart.functionCall.id = `gemini_tool_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
         }
 
+        // Preserve thoughtSignature (Gemini 2.5/3.0 thinking signature) - at part level
         // 保留 thoughtSignature（Gemini 2.5/3.0 思考签名）- 在 part 级别
         if (part.thoughtSignature) {
           functionCallPart.thoughtSignature = part.thoughtSignature;
@@ -385,9 +429,10 @@ function convertGeminiStreamChunk(geminiChunk: any): StreamingChunk | null {
 
         parts.push(functionCallPart);
         hasContent = true;
-        continue; // functionCall 处理完毕
+        continue; // functionCall done / functionCall 处理完毕
       }
 
+      // Handle empty text but with thoughtSignature case
       // 处理空文本但有 thoughtSignature 的情况
       if (part.thoughtSignature && !part.text) {
         parts.push({
@@ -398,15 +443,19 @@ function convertGeminiStreamChunk(geminiChunk: any): StreamingChunk | null {
         continue;
       }
 
+      // Handle text content
       // 处理文本内容
       if (part.text !== undefined) {
+        // Support thinking mode: part.thought === true means thinking content
+        // Convert to reasoning field for client use
         // 支持思考模式: part.thought === true 表示思考内容
         // 转换为客户端可用的 reasoning 字段
         const isThinking = part.thought === true;
         const partData: any = isThinking
-          ? { reasoning: part.text }   // 思考内容使用 reasoning 字段
-          : { text: part.text };       // 普通文本使用 text 字段
+          ? { reasoning: part.text }   // Thinking content uses reasoning field / 思考内容使用 reasoning 字段
+          : { text: part.text };       // Normal text uses text field / 普通文本使用 text 字段
 
+        // Preserve thoughtSignature
         // 保留 thoughtSignature
         if (part.thoughtSignature) {
           partData.thoughtSignature = part.thoughtSignature;
@@ -418,6 +467,7 @@ function convertGeminiStreamChunk(geminiChunk: any): StreamingChunk | null {
     }
   }
 
+  // If no content but has finishReason, still return
   // 如果没有内容但有 finishReason，仍需返回
   if (!hasContent && !candidate.finishReason && !geminiChunk.usageMetadata) {
     return null;
@@ -443,6 +493,7 @@ function convertGeminiStreamChunk(geminiChunk: any): StreamingChunk | null {
 }
 
 /**
+ * Build standardized usageMetadata
  * 构建标准化的 usageMetadata
  */
 function buildUsageMetadata(usage: any): any {
@@ -450,16 +501,19 @@ function buildUsageMetadata(usage: any): any {
     promptTokenCount: usage.promptTokenCount || 0,
     candidatesTokenCount: usage.candidatesTokenCount || 0,
     totalTokenCount: usage.totalTokenCount || 0,
+    // Cache-related fields
     // 缓存相关字段
     cachedContentTokenCount: usage.cachedContentTokenCount || 0,
     cacheReadInputTokens: usage.cachedContentTokenCount || usage.cacheReadInputTokens || 0,
     cacheWriteInputTokens: usage.cacheCreationInputTokenCount || usage.cacheWriteInputTokens || 0,
+    // If creditsUsage exists, preserve it
     // 如果有 creditsUsage，也保留
     ...(usage.creditsUsage !== undefined && { creditsUsage: usage.creditsUsage })
   };
 }
 
 /**
+ * Model Information Type Definition
  * 模型信息类型定义
  */
 export interface ModelInfo {
