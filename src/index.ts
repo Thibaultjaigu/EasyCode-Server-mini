@@ -1,9 +1,12 @@
 import express from 'express';
 import cors from 'cors';
+import os from 'os';
+import fs from 'fs';
 import { OpenRouterClient } from './clients/openrouter.js';
 import { VertexClient } from './clients/vertex.js';
 import { UnifiedChatRequest, VertexCredentials } from './types.js';
 import { configManager } from './config.js';
+import { getMessages } from './i18n.js';
 import apiRouter from './routes.js';
 
 const appConfig = configManager.getConfig();
@@ -12,8 +15,15 @@ const vertexConfig = appConfig.vertex;
 const openRouterConfig = appConfig.openRouter;
 
 // Validate configuration on startup
-const validation = configManager.validate();
+const validation = await configManager.validate();
 if (!validation.valid) {
+  const { getMessages } = await import('./i18n.js');
+  const i18n = getMessages();
+  console.error(i18n.configValidationFailed);
+  validation.errors.forEach(error => {
+    console.error(`  • ${error}`);
+  });
+  console.error('');
   process.exit(1);
 }
 
@@ -192,7 +202,7 @@ const handleChat = async (req: express.Request, res: express.Response) => {
 
         const configuredCred = vertexConfig.credentials[0];
         credentials = configuredCred.credentialsData || JSON.parse(
-          require('fs').readFileSync(configuredCred.credentialsPath, 'utf-8')
+          fs.readFileSync(configuredCred.credentialsPath, 'utf-8')
         );
       }
 
@@ -230,10 +240,82 @@ const handleChat = async (req: express.Request, res: express.Response) => {
 app.post('/v1/chat/messages', handleChat);
 app.post('/v1/chat/stream', handleChat);
 
+app.get('/', (req, res) => {
+  res.json({ message: 'Mini server for DeepV Code服务器运行中' });
+});
+
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', service: 'dvcode-prox' });
 });
 
 app.listen(serverConfig.port, serverConfig.host, () => {
-  // Server started
+  const i18n = getMessages();
+  const protocol = serverConfig.env === 'production' ? 'https' : 'http';
+  const displayHost = serverConfig.host === '0.0.0.0' ? 'localhost' : serverConfig.host;
+  const serverUrl = `${protocol}://${displayHost}:${serverConfig.port}`;
+
+  // Get local IP address for LAN access
+  // Prioritize real network interfaces: Ethernet (eth/en) > WiFi (wlan) > others
+  const interfaces = os.networkInterfaces();
+  let lanIp = '';
+  const realIfacePatterns = /^(eth|en|wlan|eno|ens|enp|wlp)/i;
+
+  // First pass: look for real network interfaces
+  for (const name of Object.keys(interfaces)) {
+    if (!realIfacePatterns.test(name)) continue;
+    const addrs = interfaces[name];
+    if (!addrs) continue;
+    for (const iface of addrs) {
+      if (iface.family === 'IPv4' && !iface.internal) {
+        lanIp = iface.address;
+        break;
+      }
+    }
+    if (lanIp) break;
+  }
+
+  // Second pass: fallback to any non-loopback IPv4 if no real interface found
+  if (!lanIp) {
+    for (const name of Object.keys(interfaces)) {
+      const addrs = interfaces[name];
+      if (!addrs) continue;
+      for (const iface of addrs) {
+        if (iface.family === 'IPv4' && !iface.internal) {
+          lanIp = iface.address;
+          break;
+        }
+      }
+      if (lanIp) break;
+    }
+  }
+
+  const lanUrl = lanIp ? `${protocol}://${lanIp}:${serverConfig.port}` : '';
+
+  console.log('\n' + i18n.separator);
+  console.log(i18n.success);
+  console.log(i18n.separator);
+  console.log(`${i18n.localAccess}${serverUrl}`);
+  if (lanUrl) {
+    console.log(`${i18n.lanAccess}${lanUrl}`);
+  }
+  console.log(`${i18n.environment}${serverConfig.env}`);
+  console.log(`${i18n.bindAddress}${serverConfig.host}:${serverConfig.port}`);
+  console.log('');
+  console.log(i18n.clientGuide);
+  console.log(i18n.readmeSection);
+  console.log(i18n.cliConfig);
+  console.log(i18n.vscodeConfig);
+  console.log(`${i18n.serverUrl}${serverUrl}`);
+  if (lanUrl) {
+    console.log(`${i18n.lanAddress}${lanUrl}`);
+  }
+  console.log('');
+  console.log('⭐ ' + i18n.starSupport);
+  console.log('🍴 ' + i18n.forkContribute);
+  console.log(i18n.separator + '\n');
+
+  // Notify PM2 that the app is ready
+  if (process.send) {
+    process.send('ready');
+  }
 });

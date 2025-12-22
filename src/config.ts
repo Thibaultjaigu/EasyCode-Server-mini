@@ -93,33 +93,40 @@ class ConfigManager {
    * Load Vertex AI configuration from credentials files
    */
   private loadVertexConfig(): VertexConfig {
+    // Check if Vertex is explicitly enabled via environment variable
+    const vertexExplicitlyEnabled = process.env.VERTEX_ENABLED === 'true';
+
     const credentials: VertexConfig['credentials'] = [];
-    const credentialsPaths = this.parseCredentialsPaths();
 
-    for (const credPath of credentialsPaths) {
-      try {
-        const absolutePath = this.resolveCredentialsPath(credPath);
-        if (fs.existsSync(absolutePath)) {
-          const credentialsData = JSON.parse(fs.readFileSync(absolutePath, 'utf-8'));
-          const projectId = credentialsData.project_id;
+    // Only load credentials if Vertex is explicitly enabled
+    if (vertexExplicitlyEnabled) {
+      const credentialsPaths = this.parseCredentialsPaths();
 
-          if (!projectId) {
-            continue;
+      for (const credPath of credentialsPaths) {
+        try {
+          const absolutePath = this.resolveCredentialsPath(credPath);
+          if (fs.existsSync(absolutePath)) {
+            const credentialsData = JSON.parse(fs.readFileSync(absolutePath, 'utf-8'));
+            const projectId = credentialsData.project_id;
+
+            if (!projectId) {
+              continue;
+            }
+
+            credentials.push({
+              projectId,
+              credentialsPath: absolutePath,
+              credentialsData
+            });
           }
-
-          credentials.push({
-            projectId,
-            credentialsPath: absolutePath,
-            credentialsData
-          });
+        } catch (error) {
+          // Ignore errors in loading individual credentials
         }
-      } catch (error) {
-        // Ignore errors in loading individual credentials
       }
     }
 
     return {
-      enabled: credentials.length > 0 && process.env.VERTEX_ENABLED !== 'false',
+      enabled: vertexExplicitlyEnabled && credentials.length > 0,
       defaultLocation: process.env.VERTEX_DEFAULT_LOCATION || 'us-central1',
       credentials
     };
@@ -129,8 +136,11 @@ class ConfigManager {
    * Load OpenRouter configuration from environment variables
    */
   private loadOpenRouterConfig(): OpenRouterConfig {
+    // Check if OpenRouter is explicitly enabled via environment variable
+    const openRouterExplicitlyEnabled = process.env.OPENROUTER_ENABLED === 'true';
+
     const apiKey = process.env.OPENROUTER_API_KEY || '';
-    const enabled = apiKey.length > 0 && process.env.OPENROUTER_ENABLED !== 'false';
+    const enabled = openRouterExplicitlyEnabled && apiKey.length > 0;
 
     return {
       enabled,
@@ -209,21 +219,47 @@ class ConfigManager {
   }
 
   /**
+   * Print enterprise solution banner
+   */
+  private async printEnterpriseBanner(): Promise<void> {
+    const i18n = (await import('./i18n.js')).getMessages();
+    console.error('\n' + i18n.separator);
+    console.error(i18n.enterpriseTitle);
+    console.error(i18n.separator);
+    console.error(i18n.enterpriseDescription);
+    console.error(i18n.enterpriseFeatures);
+    console.error('');
+    console.error(i18n.enterpriseContact);
+    console.error(i18n.enterpriseLearnMore);
+    console.error(i18n.separator + '\n');
+  }
+
+  /**
    * Validate configuration
    */
-  validate(): { valid: boolean; errors: string[] } {
+  async validate(): Promise<{ valid: boolean; errors: string[] }> {
     const errors: string[] = [];
 
-    if (!this.config.vertex.enabled && !this.config.openRouter.enabled) {
-      errors.push('At least one provider (Vertex AI or OpenRouter) must be enabled');
+    // Check if at least one provider is configured (regardless of explicit enabled flag)
+    const hasVertexCredentials = this.config.vertex.credentials.length > 0;
+    const hasOpenRouterKey = this.config.openRouter.apiKey.length > 0;
+
+    if (!hasVertexCredentials && !hasOpenRouterKey) {
+      errors.push('At least one provider (Vertex AI or OpenRouter) must be configured');
+      errors.push('  - Vertex AI: Set VERTEX_CREDENTIALS_PATHS environment variable');
+      errors.push('  - OpenRouter: Set OPENROUTER_API_KEY environment variable');
     }
 
     if (this.config.vertex.enabled && this.config.vertex.credentials.length === 0) {
-      errors.push('Vertex AI is enabled but no valid credentials found');
+      errors.push('Vertex AI is enabled but no valid credentials found. Please set VERTEX_CREDENTIALS_PATHS');
     }
 
     if (this.config.openRouter.enabled && !this.config.openRouter.apiKey) {
-      errors.push('OpenRouter is enabled but no API key provided');
+      errors.push('OpenRouter is enabled but no API key provided. Please set OPENROUTER_API_KEY');
+    }
+
+    if (errors.length > 0) {
+      await this.printEnterpriseBanner();
     }
 
     return {

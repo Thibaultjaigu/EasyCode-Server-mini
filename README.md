@@ -1,127 +1,288 @@
+[🇬🇧 English](./README.md) | [🇨🇳 中文](./README.zh.md)
+
 # DVCode Proxy (deepx-mini-server)
 
-这是一个为 **dvcode** 工具提供的基础服务项目，作为一个轻量级的 AI 代理服务器，支持 **Vertex AI** 和 **OpenRouter**。
+> ⭐ **If this project is helpful to you, please consider giving it a star!** This helps us understand the value of our work and motivates continued development.
+>
+> 🍴 **Want to contribute?** We welcome forks and pull requests! Feel free to submit improvements, bug fixes, or new features.
 
-## 项目说明
+---
 
-本项目旨在为 dvcode 提供统一的 AI 接口访问层，处理不同 AI 供应商（如 Google Vertex AI 和 OpenRouter）的鉴权、请求转发和响应格式转换。
+## 💡 Enterprise-Grade API KEY Solution
 
-### 主要功能
+If you don't have an API Key, please contact us for enterprise cloud solutions. We are **Google Cloud Certified Partners**, providing cost-effective enterprise-grade API KEYs, including:
+- Claude Series
+- Gemini Series
+- OpenAI
+- Other Open-Source LLMs
 
-- **多供应商支持**：集成 Google Vertex AI 和 OpenRouter。
-- **统一接口**：提供统一的聊天接口，支持流式（Streaming）和非流式响应。
-- **格式转换**：自动将不同供应商的响应格式转换为统一的 Google AI 格式。
-- **Mock 鉴权**：内置 Mock JWT 登录接口，方便开发和测试。
+**📞 Contact Us**: [http://cmcm.bot/](http://cmcm.bot/)
+**📖 Learn More**: [https://www.polymericcloud.com/](https://www.polymericcloud.com/)
 
-## 敏感信息清理建议
+---
 
-在提交或公开代码前，请确保以下信息已处理：
+This is a foundational service project for the **dvcode** tool, serving as a lightweight AI proxy server that supports **Vertex AI** and **OpenRouter**.
 
-1.  **环境变量**：`.env` 文件已在 `.gitignore` 中，请确保不要将其提交。
-2.  **密钥文件**：`key/` 目录下的所有 JSON 凭证文件已在 `.gitignore` 中。
-3.  **调试日志**：建议将 `.deepvcode/` 目录添加到 `.gitignore` 中，因为它包含请求和响应的详细日志（可能包含 API Key 或私有数据）。
-4.  **Mock 数据**：`src/routes.ts` 中的 `deepvlab-login` 接口包含硬编码的测试邮箱和头像信息，建议根据需要进行清理或脱敏。
+## Project Overview
 
-## 快速开始
+This project aims to provide a unified AI interface access layer for dvcode, handling authentication, request forwarding, and response format conversion for different AI providers (such as Google Vertex AI and OpenRouter).
 
-### 环境要求
+### Key Features
 
-- Node.js (建议 v18+)
-- npm 或 yarn
+- **Multi-Provider Support**: Integrated with Google Vertex AI and OpenRouter.
+- **Unified Interface**: Provides a unified chat interface supporting both streaming and non-streaming responses.
+- **Format Conversion**: Automatically converts responses from different providers into a unified Google AI format.
+- **Mock Authentication**: Built-in Mock JWT login interface for convenient development and testing.
 
-### 安装依赖
+## Security Recommendations
+
+Before submitting or publishing code, ensure the following information is properly handled:
+
+1. **Environment Variables**: `.env` file is already in `.gitignore`, make sure not to commit it.
+2. **Credential Files**: All JSON credential files in the `key/` directory are already in `.gitignore`.
+3. **Debug Logs**: Recommend adding `.deepvcode/` directory to `.gitignore` as it contains detailed request and response logs (potentially containing API Keys or sensitive data).
+4. **Mock Data**: The `deepvlab-login` interface in `src/routes.ts` contains hardcoded test email and avatar information, recommend cleaning or anonymizing as needed.
+
+## Quick Start
+
+### Requirements
+
+- Node.js (v18+ recommended)
+- npm or yarn
+
+### Install Dependencies
 
 ```bash
 npm install
 ```
 
-### 配置环境
+### Configure Environment
 
-1. 复制环境变量模板：
+1. Copy the environment template:
    ```bash
    cp .env.example .env
    ```
-2. 编辑 `.env` 文件，填入必要的配置信息：
-   - `OPENROUTER_API_KEY`: 你的 OpenRouter API 密钥。
-   - `VERTEX_CREDENTIALS_PATHS`: Vertex AI 服务账号 JSON 文件的路径。
-   - `GOOGLE_API_KEY`: (可选) Google API 密钥。
+2. Edit the `.env` file with the necessary configuration:
+   - `OPENROUTER_API_KEY`: Your OpenRouter API key.
+   - `VERTEX_CREDENTIALS_PATHS`: Path to Vertex AI service account JSON file.
+   - `GOOGLE_API_KEY`: (Optional) Google API key.
 
-### 启动项目
+### Start the Project
 
-#### 开发模式 (支持热重载)
+#### Development Mode (with hot reload)
 
 ```bash
 npm run dev
 ```
 
-#### 调试模式 (输出详细日志)
+#### Debug Mode (with verbose logging)
 
 ```bash
 npm run dev:debug
 ```
 
-#### 生产模式
+#### Production Mode
+
+**Method 1: Direct Start (Simple but not recommended)**
 
 ```bash
 npm run build
-npm start
+npm start:prod
 ```
 
-## 客户端连接
+**Method 2: PM2 Process Manager (Recommended)**
 
-### 配置后端服务器地址
+PM2 provides auto-restart, log management, process monitoring, and other production-level features.
 
-客户端需要通过环境变量 `DEEPX_SERVER_URL` 来指定后端服务器的地址。
-
-#### 步骤
-
-1. 打开客户端项目的 `package.json` 文件
-2. 找到 `DEEPX_SERVER_URL` 变量
-3. 将其替换为当前后端服务的域名或 IP 地址
-
-**示例：**
-
-```json
-{
-  "scripts": {
-    "xxxxx": "xxxxx  DEEPX_SERVER_URL=http://localhost:3001 your-dev-command",
-    "xxxxx": "xxxxx  DEEPX_SERVER_URL=https://your-server-domain.com your-build-command"
-  }
-}
+First, globally install PM2:
+```bash
+npm install -g pm2
 ```
 
-### 重新构建客户端
+Then start the application:
+```bash
+npm run pm2:start        # Start application (auto-compile + start)
+pm2 monit               # Monitor application status and performance
+npm run pm2:logs        # View real-time logs
+npm run pm2:restart     # Restart application (requires recompilation)
+npm run pm2:reload      # Graceful restart (zero-downtime)
+pm2 kill                # Stop all applications
+npm run pm2:delete      # Stop and delete application
+```
 
-修改 `DEEPX_SERVER_URL` 后，**客户端必须重新 build** 才能使用新的服务器地址。
+Enable auto-start on system boot:
+```bash
+npm run pm2:startup     # Configure auto-start on boot
+pm2 save               # Save current configuration
+```
+
+**Method 3: Docker Containerization (Best Practice)**
+
+Docker ensures consistency and isolation in production environments.
+
+Build image:
+```bash
+docker build -t deepx-mini-server:latest .
+```
+
+Start with docker-compose (recommended):
+```bash
+docker-compose up -d        # Start in background
+docker-compose logs -f      # View logs
+docker-compose ps          # Check container status
+docker-compose stop        # Stop service
+docker-compose down        # Stop and remove containers
+```
+
+Or run Docker container directly:
+```bash
+docker run -d \
+  --name deepx-mini-server \
+  -p 3001:3001 \
+  -e NODE_ENV=production \
+  -e OPENROUTER_API_KEY=your_key_here \
+  -v ./key:/app/key:ro \
+  -v ./logs:/app/logs \
+  --restart unless-stopped \
+  deepx-mini-server:latest
+```
+
+**Method 4: Systemd Service (Native Linux Solution)**
+
+Copy `deepx-mini-server.service` to systemd directory:
 
 ```bash
-# 清除旧的构建产物
-npm run clean  # 如果项目支持此命令
-
-# 重新安装依赖（可选，如果之前修改了 package.json）
-npm install
-
-# 重新构建
-npm run build
-
-# 或者直接启动开发服务器
-npm run dev
+sudo cp deepx-mini-server.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable deepx-mini-server    # Enable auto-start on boot
+sudo systemctl start deepx-mini-server     # Start service
+sudo systemctl status deepx-mini-server    # Check status
+sudo journalctl -u deepx-mini-server -f    # View logs
 ```
 
-**重要提示**：
-- 环境变量在构建时被注入到代码中，修改后必须重新 build 才能生效
-- 如果切换不同的后端服务器（如从本地切换到生产环境），需要重复以上步骤
+## Client Connection
 
-## 接口说明
+### Configure Proxy Server Address
 
-- **POST `/v1/chat/messages`**: 统一聊天接口。
-- **POST `/v1/chat/stream`**: 统一流式聊天接口。
-- **POST `/auth/jwt/deepvlab-login`**: Mock 登录接口，返回测试用的 JWT Token。
-- **GET `/health`**: 健康检查接口。
+Depending on your client type, follow these steps to configure the proxy server address:
 
-## 技术栈
+#### DeepV Code CLI (Command Line Tool)
 
-- **Express**: Web 框架。
-- **TypeScript**: 编程语言。
-- **tsx**: 开发环境运行工具。
-- **Google Auth Library**: 处理 Google Cloud 鉴权。
+1. Locate the `.deepv/` folder in your user home directory:
+   - **macOS**: `~/.deepv/settings.json` or `/Users/your-username/.deepv/settings.json`
+   - **Windows**: `C:\Users\your-username\.deepv\settings.json`
+
+2. Open the `settings.json` file
+
+3. Add or modify the `customProxyServerUrl` configuration, for example:
+   ```json
+   {
+     "customProxyServerUrl": "http://localhost:3001"
+   }
+   ```
+
+4. **Restart CLI** to apply the configuration
+
+#### DeepV Code for VSCode (VSCode Extension)
+
+1. Open VSCode extension settings
+2. Search for `Custom Proxy Server Url`
+3. Enter the proxy server address, for example:
+   ```
+   http://localhost:3001
+   ```
+4. **Restart VSCode** to apply the configuration
+
+**Server Address Examples:**
+- Local development: `http://localhost:3001`
+- Remote server: `https://your-server-domain.com`
+
+## API Documentation
+
+- **POST `/v1/chat/messages`**: Unified chat interface.
+- **POST `/v1/chat/stream`**: Unified streaming chat interface.
+- **POST `/auth/jwt/deepvlab-login`**: Mock login interface, returns test JWT token.
+- **GET `/health`**: Health check endpoint.
+
+## Production Deployment Best Practices
+
+### Choose the Right Deployment Method
+
+| Method | Scenario | Advantages | Disadvantages |
+|--------|----------|-----------|---------------|
+| PM2 | Single machine | Simple to use, auto-restart, log management | No horizontal scaling |
+| Docker + docker-compose | Development/small production | Good consistency, easy to scale | Requires Docker knowledge |
+| Kubernetes | Large-scale production | High availability, auto-scaling, load balancing | Steep learning curve, complex config |
+| Systemd | Linux native | System-level, good resource isolation | Linux only, limited features |
+
+### Recommended Method Order
+
+1. **Small scale & Single machine** → PM2
+2. **Medium scale & Need consistency** → Docker Compose
+3. **Large scale & High availability** → Kubernetes
+4. **Linux system preferred** → Systemd
+
+### Performance Optimization Tips
+
+```bash
+# 1. Enable cluster mode (utilize multi-core CPUs)
+# Already configured as 'cluster' mode in ecosystem.config.cjs
+
+# 2. Set reasonable number of processes
+# instances: 4 for small business use
+
+# 3. Use reverse proxy (Nginx) for static resources and load balancing
+# Recommended configuration in nginx.conf.example
+
+# 4. Configure memory limits to prevent memory leaks
+# max_memory_restart: '1G' auto-restarts when exceeding 1GB
+
+# 5. Enable gzip compression (configure at reverse proxy layer)
+```
+
+### Monitoring and Alerting
+
+Use PM2 Plus (paid but worth it):
+```bash
+pm2 link  # Link to PM2 Plus Dashboard
+```
+
+Or use open-source solutions:
+```bash
+# Monitor process status
+pm2 monit
+
+# Export logs for analysis
+pm2 save
+pm2 logs --lines 1000 > server.log
+```
+
+### Environment Variable Management
+
+**Production Environment Sensitive Information:**
+
+Never hardcode sensitive information in code, use environment variables:
+
+```bash
+# .env.production (don't commit to Git)
+NODE_ENV=production
+PORT=3001
+HOST=0.0.0.0
+OPENROUTER_API_KEY=sk-xxxxx
+VERTEX_CREDENTIALS_PATHS=/opt/deepx-mini-server/key/creds.json
+CORS_ORIGIN=https://yourdomain.com
+```
+
+When using docker-compose, reference the `.env` file:
+```bash
+docker-compose --env-file .env.production up -d
+```
+
+## Tech Stack
+
+- **Express**: Web framework.
+- **TypeScript**: Programming language.
+- **tsx**: Development runtime tool.
+- **Google Auth Library**: Google Cloud authentication.
+- **PM2**: Production-grade process manager.
+- **Docker**: Container deployment.
