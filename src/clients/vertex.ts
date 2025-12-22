@@ -19,21 +19,20 @@ export class VertexClient {
       throw new Error('Failed to generate Vertex AI access token');
     }
 
-    // Claude models use 'anthropic' publisher with rawPredict/streamRawPredict, us-east5 region
-    // Reference: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/partner-models/claude/use-claude
-    // Gemini models use 'google' publisher with generateContent/streamGenerateContent, global region
+    // Claude models use 'anthropic' publisher with rawPredict/streamRawPredict
+    // Gemini models use 'google' publisher with generateContent/streamGenerateContent
+    // Both now available in global region
     const isClaude = model.toLowerCase().includes('claude');
     const publisher = isClaude ? 'anthropic' : 'google';
-    const actualLocation = isClaude ? 'us-east5' : 'global';
-    const domain = isClaude
-      ? 'https://us-east5-aiplatform.googleapis.com'
-      : 'https://aiplatform.googleapis.com';
+    const domain = location === 'global'
+      ? 'https://aiplatform.googleapis.com'
+      : `https://${location}-aiplatform.googleapis.com`;
     const method = isClaude
       ? (request.stream ? 'streamRawPredict' : 'rawPredict')
       : (request.stream ? 'streamGenerateContent' : 'generateContent');
     // Gemini streaming requires ?alt=sse parameter
     const sseParam = (!isClaude && request.stream) ? '?alt=sse' : '';
-    const url = `${domain}/v1/projects/${projectId}/locations/${actualLocation}/publishers/${publisher}/models/${model}:${method}${sseParam}`;
+    const url = `${domain}/v1/projects/${projectId}/locations/${location}/publishers/${publisher}/models/${model}:${method}${sseParam}`;
 
     // Vertex API expects the exact body structure of UnifiedChatRequest (Google format)
     // We just need to ensure systemInstruction is handled if it's in the request

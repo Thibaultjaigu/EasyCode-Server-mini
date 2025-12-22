@@ -9,6 +9,19 @@ import { configManager } from './config.js';
 import { getMessages } from './i18n.js';
 import apiRouter from './routes.js';
 
+// DEBUG 日志工具
+const DEBUG = process.env.DEBUG === 'true';
+function debugLog(label: string, data?: any) {
+  if (DEBUG) {
+    const timestamp = new Date().toISOString();
+    if (data === undefined) {
+      console.log(`[${timestamp}] [DEBUG] ${label}`);
+    } else {
+      console.log(`[${timestamp}] [DEBUG] ${label}:`, JSON.stringify(data, null, 2));
+    }
+  }
+}
+
 const appConfig = configManager.getConfig();
 const serverConfig = appConfig.server;
 const vertexConfig = appConfig.vertex;
@@ -32,6 +45,55 @@ const app = express();
 app.use(cors({ origin: serverConfig.corsOrigin }));
 app.use(express.json({ limit: serverConfig.maxRequestSize }));
 
+// DEBUG 中间件：记录请求
+app.use((req, res, next) => {
+  debugLog(`→ ${req.method} ${req.path}`);
+  if (DEBUG && Object.keys(req.body).length > 0) {
+    debugLog(`  Request Headers`, {
+      'x-provider': req.headers['x-provider'],
+      'authorization': req.headers['authorization'] ? '[REDACTED]' : undefined,
+      'content-type': req.headers['content-type']
+    });
+    debugLog(`  Request Body (first 500 chars)`,
+      JSON.stringify(req.body).substring(0, 500)
+    );
+  }
+
+  // 保存原始的 json 方法
+  const originalJson = res.json.bind(res);
+
+  // 拦截 JSON 响应
+  res.json = function(data: any) {
+    const timestamp = new Date().toISOString();
+    console.log(`[${timestamp}] [DEBUG] ← ${req.method} ${req.path} (${res.statusCode})`);
+    if (DEBUG && data) {
+      const responseStr = JSON.stringify(data);
+      console.log(`[${timestamp}] [DEBUG]   Response Body (first 800 chars):`, responseStr.substring(0, 800));
+    }
+    return originalJson(data);
+  };
+
+  // 拦截 write 方法（用于流式响应）
+  const originalWrite = res.write.bind(res);
+  let streamDataCount = 0;
+
+  res.write = function(chunk: any, ...args: any[]) {
+    if (DEBUG && typeof chunk === 'string' && chunk.startsWith('data: ')) {
+      const timestamp = new Date().toISOString();
+      if (chunk.includes('[DONE]')) {
+        console.log(`[${timestamp}] [DEBUG] ← Stream chunk [DONE]`);
+      } else {
+        streamDataCount++;
+        const dataLine = chunk.substring(6, chunk.indexOf('\n')).trim();
+        console.log(`[${timestamp}] [DEBUG] ← Stream chunk ${streamDataCount} (first 300 chars):`, dataLine.substring(0, 300));
+      }
+    }
+    return originalWrite(chunk, ...args);
+  };
+
+  next();
+});
+
 // 注册 API 路由
 app.use(apiRouter);
 
@@ -44,7 +106,10 @@ const handleStream = async (res: express.Response, upstreamResponse: Response, p
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
 
+  debugLog(`Stream handler initialized`, { provider, statusCode: upstreamResponse.status });
+
   if (!upstreamResponse.body) {
+    debugLog(`No response body available`);
     res.end();
     return;
   }
@@ -54,11 +119,17 @@ const handleStream = async (res: express.Response, upstreamResponse: Response, p
   let buffer = '';
 
   try {
+    let chunkCount = 0;
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        debugLog(`Stream ended, total chunks: ${chunkCount}`);
+        break;
+      }
 
+      chunkCount++;
       const chunk = decoder.decode(value, { stream: true });
+      debugLog(`Chunk ${chunkCount} received`, { length: chunk.length, preview: chunk.substring(0, 100) });
 
       if (provider === 'vertex') {
         // Vertex stream is already in Google format (array of JSON objects)
@@ -163,7 +234,14 @@ const handleChat = async (req: express.Request, res: express.Response) => {
     const body = req.body as UnifiedChatRequest;
     const isStream = body.stream || req.path.includes('/stream');
 
-    let response: Response;
+    debugLog(`Chat Request`, {
+      provider,
+      model: body.model,
+      stream: isStream,
+      contentCount: body.contents?.length || 0
+    });
+
+    let response: Response | null = null;
 
     if (provider === 'openrouter') {
       if (!openRouterConfig.enabled) {
@@ -186,6 +264,7 @@ const handleChat = async (req: express.Request, res: express.Response) => {
       const location = (req.headers['x-vertex-location'] as string) || vertexConfig.defaultLocation;
 
       let credentials: VertexCredentials;
+      let lastError: Error | null = null;
 
       if (credentialsStr) {
         // Use credentials from header
@@ -194,19 +273,51 @@ const handleChat = async (req: express.Request, res: express.Response) => {
         } catch (e) {
           return res.status(400).json({ error: 'Invalid x-vertex-credentials JSON' });
         }
+        response = await vertexClient.chat(body, credentials, location);
       } else {
-        // Use first configured credential from config
+        // Try configured credentials in order (with fallback)
         if (vertexConfig.credentials.length === 0) {
           return res.status(401).json({ error: 'No Vertex credentials available. Provide x-vertex-credentials header or configure VERTEX_CREDENTIALS_PATHS' });
         }
 
-        const configuredCred = vertexConfig.credentials[0];
-        credentials = configuredCred.credentialsData || JSON.parse(
-          fs.readFileSync(configuredCred.credentialsPath, 'utf-8')
-        );
-      }
+        response = null;
+        for (let i = 0; i < vertexConfig.credentials.length; i++) {
+          try {
+            const configuredCred = vertexConfig.credentials[i];
+            credentials = configuredCred.credentialsData || JSON.parse(
+              fs.readFileSync(configuredCred.credentialsPath, 'utf-8')
+            );
 
-      response = await vertexClient.chat(body, credentials, location);
+            debugLog(`Vertex credential attempt`, {
+              projectId: credentials.project_id,
+              credentialIndex: i + 1,
+              totalCredentials: vertexConfig.credentials.length
+            });
+
+            response = await vertexClient.chat(body, credentials, location);
+            debugLog(`Vertex credential success`, { projectId: credentials.project_id });
+            break; // Success, exit loop
+          } catch (error) {
+            lastError = error as Error;
+            debugLog(`Vertex credential failed`, {
+              projectId: vertexConfig.credentials[i]?.credentialsPath,
+              credentialIndex: i + 1,
+              totalCredentials: vertexConfig.credentials.length,
+              error: lastError.message
+            });
+
+            // If this is the last credential, throw the error
+            if (i === vertexConfig.credentials.length - 1) {
+              throw lastError;
+            }
+            // Otherwise, continue to next credential
+          }
+        }
+
+        if (!response) {
+          throw lastError || new Error('All Vertex credentials failed');
+        }
+      }
     } else {
       return res.status(400).json({
         error: 'Invalid or missing x-provider header',
@@ -218,21 +329,37 @@ const handleChat = async (req: express.Request, res: express.Response) => {
       });
     }
 
+    if (!response) {
+      return res.status(500).json({ error: 'Failed to get response from provider' });
+    }
+
     if (isStream) {
+      debugLog(`Starting stream response handling`);
       await handleStream(res, response, provider as 'vertex' | 'openrouter');
+      debugLog(`Stream response completed`);
     } else {
+      debugLog(`Processing non-stream response`);
       if (provider === 'vertex') {
         // Vertex returns Google format directly
         const data = await response.json();
+        debugLog(`Vertex response received`, {
+          candidates: data.candidates?.length || 0,
+          usageMetadata: data.usageMetadata
+        });
         res.json(data);
       } else {
         // OpenRouter returns OpenAI format, convert to Google format
         const data = await openRouterClient.transformResponse(response);
+        debugLog(`OpenRouter response transformed`, {
+          candidates: data.candidates?.length || 0,
+          usageMetadata: data.usageMetadata
+        });
         res.json(data);
       }
     }
 
   } catch (error: any) {
+    debugLog(`Chat error`, { message: error.message, stack: error.stack?.split('\n')[0] });
     res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 };

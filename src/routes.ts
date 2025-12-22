@@ -24,6 +24,19 @@ import {
 
 const router = Router();
 
+// DEBUG 日志工具
+const DEBUG = process.env.DEBUG === 'true';
+function debugLog(label: string, data?: any) {
+  if (DEBUG) {
+    const timestamp = new Date().toISOString();
+    if (data === undefined) {
+      console.log(`[${timestamp}] [DEBUG] ${label}`);
+    } else {
+      console.log(`[${timestamp}] [DEBUG] ${label}:`, JSON.stringify(data, null, 2));
+    }
+  }
+}
+
 /**
  * Claude 流式处理状态（用于累积工具调用参数和 token 统计）
  */
@@ -528,10 +541,18 @@ router.post('/v1/chat/messages', async (req: Request, res: Response) => {
     };
 
     // 4. 调用 AI API
+    debugLog(`Calling upstream API`, { api_format: modelConfig.api_format, model: request.model });
     const apiResponse = await callAIAPI(apiContext);
+
+    debugLog(`Upstream API response`, {
+      status: apiResponse.status,
+      statusText: apiResponse.statusText,
+      headers: Object.fromEntries(apiResponse.headers.entries())
+    });
 
     if (!apiResponse.ok) {
       const errorText = await apiResponse.text();
+      debugLog(`Upstream API error`, { status: apiResponse.status, error: errorText });
       return res.status(apiResponse.status).json(
         createErrorResponse(`API error: ${errorText.substring(0, 200)}`)
       );
@@ -539,7 +560,15 @@ router.post('/v1/chat/messages', async (req: Request, res: Response) => {
 
     // 5. 解析响应
     const apiData = await apiResponse.json();
+    debugLog(`Upstream API raw response (first 500 chars)`,
+      JSON.stringify(apiData).substring(0, 500)
+    );
+
     const unifiedResponse = parseAPIResponse(apiData, modelConfig.api_format, request.model);
+    debugLog(`Unified response sent to client`, {
+      candidates: unifiedResponse.candidates?.length || 0,
+      usageMetadata: unifiedResponse.usageMetadata
+    });
 
     // 6. 返回统一格式的响应
     res.json(unifiedResponse);
@@ -631,10 +660,17 @@ router.post('/v1/chat/stream', async (req: Request, res: Response) => {
     res.setHeader('Connection', 'keep-alive');
 
     // 5. 调用 AI API（流式）
+    debugLog(`Calling upstream API (streaming)`, { api_format: modelConfig.api_format, model: request.model });
     const apiResponse = await callAIAPI(apiContext);
+
+    debugLog(`Upstream API response (streaming)`, {
+      status: apiResponse.status,
+      statusText: apiResponse.statusText
+    });
 
     if (!apiResponse.ok) {
       const errorText = await apiResponse.text();
+      debugLog(`Upstream API error (streaming)`, { status: apiResponse.status, error: errorText });
       res.write(`data: ${JSON.stringify(createErrorResponse(`API error: ${errorText.substring(0, 200)}`))}\n\n`);
       res.write('data: [DONE]\n\n');
       res.end();
@@ -643,6 +679,7 @@ router.post('/v1/chat/stream', async (req: Request, res: Response) => {
 
     // 6. 转发流式响应
     // 处理不同格式的流式响应并统一为 SSE 格式
+    debugLog(`Starting stream processing for ${request.model}`);
     const reader = apiResponse.body?.getReader();
     if (!reader) {
       res.write(`data: ${JSON.stringify(createErrorResponse('No stream reader available'))}\n\n`);
@@ -654,11 +691,15 @@ router.post('/v1/chat/stream', async (req: Request, res: Response) => {
     const decoder = new TextDecoder();
     let buffer = '';
     const isClaude = request.model.toLowerCase().includes('claude');
+    let chunkCount = 0;
 
     try {
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) {
+          debugLog(`Stream ended, total chunks processed: ${chunkCount}`);
+          break;
+        }
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
@@ -671,12 +712,17 @@ router.post('/v1/chat/stream', async (req: Request, res: Response) => {
             const dataStr = line.substring(6);
 
             if (dataStr === '[DONE]') {
+              debugLog(`Received [DONE] from upstream`);
               res.write('data: [DONE]\n\n');
               continue;
             }
 
             try {
               const json = JSON.parse(dataStr);
+              debugLog(`Upstream chunk ${++chunkCount} (raw)`, {
+                type: json.type || json.event,
+                preview: JSON.stringify(json).substring(0, 200)
+              });
 
               // 将 API 响应转换为统一 SSE 格式
               let unifiedChunk: StreamingChunk | null = null;
@@ -693,15 +739,22 @@ router.post('/v1/chat/stream', async (req: Request, res: Response) => {
               }
 
               if (unifiedChunk) {
+                debugLog(`Converted chunk ${chunkCount} (unified)`, {
+                  candidates: unifiedChunk.candidates?.length,
+                  hasUsageMetadata: !!unifiedChunk.usageMetadata,
+                  preview: JSON.stringify(unifiedChunk).substring(0, 200)
+                });
                 res.write(`data: ${JSON.stringify(unifiedChunk)}\n\n`);
               }
             } catch (parseError) {
+              debugLog(`Chunk ${++chunkCount} parse error`, { error: String(parseError) });
               // 忽略解析错误，继续处理下一个块
             }
           }
         }
       }
 
+      debugLog(`Sending [DONE] to client`);
       res.write('data: [DONE]\n\n');
       res.end();
     } catch (streamError) {

@@ -101,33 +101,43 @@ class ConfigManager {
     // Only load credentials if Vertex is explicitly enabled
     if (vertexExplicitlyEnabled) {
       const credentialsPaths = this.parseCredentialsPaths();
+      console.log('[CONFIG] Loading Vertex credentials from:', credentialsPaths);
 
       for (const credPath of credentialsPaths) {
         try {
           const absolutePath = this.resolveCredentialsPath(credPath);
+          console.log(`[CONFIG] Resolving credentials path: "${credPath}" -> "${absolutePath}"`);
+
           if (fs.existsSync(absolutePath)) {
+            console.log(`[CONFIG] Credentials file found at: ${absolutePath}`);
             const credentialsData = JSON.parse(fs.readFileSync(absolutePath, 'utf-8'));
             const projectId = credentialsData.project_id;
 
             if (!projectId) {
+              console.log('[CONFIG] Warning: No project_id found in credentials file');
               continue;
             }
 
+            console.log(`[CONFIG] Successfully loaded credentials for project: ${projectId}`);
             credentials.push({
               projectId,
               credentialsPath: absolutePath,
               credentialsData
             });
+          } else {
+            console.log(`[CONFIG] Credentials file NOT found at: ${absolutePath}`);
           }
         } catch (error) {
-          // Ignore errors in loading individual credentials
+          console.log(`[CONFIG] Error loading credentials from "${credPath}":`, error instanceof Error ? error.message : String(error));
         }
       }
+    } else {
+      console.log('[CONFIG] Vertex AI not explicitly enabled (set VERTEX_ENABLED=true)');
     }
 
     return {
       enabled: vertexExplicitlyEnabled && credentials.length > 0,
-      defaultLocation: process.env.VERTEX_DEFAULT_LOCATION || 'us-central1',
+      defaultLocation: process.env.VERTEX_DEFAULT_LOCATION || 'global',
       credentials
     };
   }

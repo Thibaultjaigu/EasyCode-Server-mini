@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "dev:debug": "DEBUG=true tsx watch src/index.ts",
+    "dev:debug": "cross-env DEBUG=true tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "start:prod": "cross-env NODE_ENV=production node dist/index.js",
