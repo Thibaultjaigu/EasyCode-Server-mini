@@ -87,8 +87,10 @@ npm run dev:debug
 
 ```bash
 npm run build
-npm start:prod
+npm run start:prod
 ```
+
+> ⚠️ **注意**：在 Windows 上，使用 `npm run start:prod`（不是 `npm start:prod`）。脚本使用 `cross-env` 来实现跨平台兼容性。
 
 **方法 2: PM2 进程管理（推荐）**
 
