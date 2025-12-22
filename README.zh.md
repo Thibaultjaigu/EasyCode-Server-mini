@@ -90,8 +90,6 @@ npm run build
 npm run start:prod
 ```
 
-> ⚠️ **注意**：在 Windows 上，使用 `npm run start:prod`（不是 `npm start:prod`）。脚本使用 `cross-env` 来实现跨平台兼容性。
-
 **方法 2: PM2 进程管理（推荐）**
 
 PM2 提供自动重启、日志管理、进程监控等生产级功能。

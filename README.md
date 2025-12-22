@@ -90,8 +90,6 @@ npm run build
 npm run start:prod
 ```
 
-> ⚠️ **Note**: On Windows, use `npm run start:prod` (not `npm start:prod`). The script uses `cross-env` for cross-platform compatibility.
-
 **Method 2: PM2 Process Manager (Recommended)**
 
 PM2 provides auto-restart, log management, process monitoring, and other production-level features.
