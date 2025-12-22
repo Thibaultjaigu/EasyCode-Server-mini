@@ -1,5 +1,5 @@
 /**
- * DVCode Proxy - API 路由定义
+ * DeepV Code Server - API 路由定义
  * 包含所有 API 端点的定义和处理
  * 核心功能: 聊天接口和模型列表接口
  */

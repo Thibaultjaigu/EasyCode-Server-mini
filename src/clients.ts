@@ -1,5 +1,5 @@
 /**
- * DVCode Proxy - API 客户端集成
+ * DeepV Code Server - API 客户端集成
  * 支持不同的 AI 提供商（Vertex AI / OpenRouter）
  * 根据模型配置动态选择合适的客户端进行实际 API 调用
  */

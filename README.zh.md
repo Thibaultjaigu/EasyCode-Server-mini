@@ -1,6 +1,6 @@
 [🇬🇧 English](./README.md) | [🇨🇳 中文](./README.zh.md)
 
-# DVCode Proxy (deepx-mini-server)
+# DeepV Code Server (deepx-mini-server)
 
 > ⭐ **如果这个项目对你有帮助，请给我们一个 Star！** 您的支持是我们继续开发的动力。
 >

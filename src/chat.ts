@@ -1,5 +1,5 @@
 /**
- * DVCode Proxy - 聊天处理核心模块
+ * DeepV Code Server - 聊天处理核心模块
  * 处理标准化的聊天请求和响应
  * 支持真实的 API 调用（Vertex AI / OpenRouter）
  * 参考父级项目的聊天功能实现
