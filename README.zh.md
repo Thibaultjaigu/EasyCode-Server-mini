@@ -1,4 +1,27 @@
-[🇬🇧 English](./README.md) | [🇨🇳 中文](./README.zh.md)
+<div align="center">
+
+# 🚀 DeepV Code Server
+
+### **轻量级 AI 代理服务器**
+
+*赋能开发者，加速创新*
+
+<br>
+
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-18%2B-43853D.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.0%2B-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Docker](https://img.shields.io/badge/Docker-Supported-2496ED.svg?logo=docker&logoColor=white)](https://www.docker.com/)
+
+<br>
+
+[English](./README.md) | **简体中文**
+
+<br>
+
+</div>
+
+---
 
 # DeepV Code Server (deepx-mini-server)
 
