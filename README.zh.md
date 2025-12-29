@@ -21,11 +21,11 @@
 
 ---
 
-这是一个为 **DeepV Code客户端**提供的基础服务项目，作为一个轻量级的 AI 代理服务器，支持 **Vertex AI** 和 **OpenRouter**。
+这是一个为 [**DeepV Code 客户端**](https://github.com/OrionStarAI/DeepVCode) 提供的基础服务项目，作为一个轻量级的 AI 代理服务器，支持 **Vertex AI** 和 **OpenRouter**。
 
 ## 项目说明
 
-本项目旨在为 DeepV Code客户端提供统一的 AI 接口访问层，处理不同 AI 供应商（如 Google Vertex AI 和 OpenRouter）的鉴权、请求转发和响应格式转换。
+本项目旨在为 DeepV Code 客户端提供统一的 AI 接口访问层，处理不同 AI 供应商（如 Google Vertex AI 和 OpenRouter）的鉴权、请求转发和响应格式转换。
 
 ### 主要功能
 

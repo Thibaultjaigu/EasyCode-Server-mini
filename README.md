@@ -21,7 +21,7 @@ If you don't have an API Key, please contact us for enterprise cloud solutions. 
 
 ---
 
-This is a foundational service project for the **DeepV Code Client**, serving as a lightweight AI proxy server that supports **Vertex AI** and **OpenRouter**.
+This is a foundational service project for the [**DeepV Code Client**](https://github.com/OrionStarAI/DeepVCode), serving as a lightweight AI proxy server that supports **Vertex AI** and **OpenRouter**.
 
 ## Project Overview
 
