@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🚀 DeepV Code Server
+# 🚀 Easy Code Server
 
 ### **Lightweight AI Proxy Server**
 
@@ -23,7 +23,7 @@
 
 ---
 
-# DeepV Code Server (deepx-mini-server)
+# Easy Code Server (deepx-mini-server)
 
 > ⭐ **If this project is helpful to you, please consider giving it a star!** This helps us understand the value of our work and motivates continued development.
 >
@@ -44,11 +44,11 @@ If you don't have an API Key, please contact us for enterprise cloud solutions. 
 
 ---
 
-This is a foundational service project for the [**DeepV Code Client**](https://github.com/OrionStarAI/DeepVCode), serving as a lightweight AI proxy server that supports **Vertex AI** and **OpenRouter**.
+This is a foundational service project for the [**Easy Code Client**](https://github.com/OrionStarAI/EasyCode), serving as a lightweight AI proxy server that supports **Vertex AI** and **OpenRouter**.
 
 ## Project Overview
 
-This project aims to provide a unified AI interface access layer for DeepV Code Client, handling authentication, request forwarding, and response format conversion for different AI providers (such as Google Vertex AI and OpenRouter).
+This project aims to provide a unified AI interface access layer for Easy Code Client, handling authentication, request forwarding, and response format conversion for different AI providers (such as Google Vertex AI and OpenRouter).
 
 ### Key Features
 
@@ -63,8 +63,8 @@ Before submitting or publishing code, ensure the following information is proper
 
 1. **Environment Variables**: `.env` file is already in `.gitignore`, make sure not to commit it.
 2. **Credential Files**: All JSON credential files in the `key/` directory are already in `.gitignore`.
-3. **Debug Logs**: Recommend adding `.deepvcode/` directory to `.gitignore` as it contains detailed request and response logs (potentially containing API Keys or sensitive data).
-4. **Mock Data**: The `deepvlab-login` interface in `src/routes.ts` contains hardcoded test email and avatar information, recommend cleaning or anonymizing as needed.
+3. **Debug Logs**: Recommend adding `.Easycode/` directory to `.gitignore` as it contains detailed request and response logs (potentially containing API Keys or sensitive data).
+4. **Mock Data**: The `Easylab-login` interface in `src/routes.ts` contains hardcoded test email and avatar information, recommend cleaning or anonymizing as needed.
 
 ## Quick Start
 
@@ -189,11 +189,11 @@ sudo journalctl -u deepx-mini-server -f    # View logs
 
 Depending on your client type, follow these steps to configure the proxy server address:
 
-#### DeepV Code CLI (Command Line Tool)
+#### Easy Code CLI (Command Line Tool)
 
-1. Locate the `.deepv/` folder in your user home directory:
-   - **macOS**: `~/.deepv/settings.json` or `/Users/your-username/.deepv/settings.json`
-   - **Windows**: `C:\Users\your-username\.deepv\settings.json`
+1. Locate the `.Easy/` folder in your user home directory:
+   - **macOS**: `~/.Easy/settings.json` or `/Users/your-username/.Easy/settings.json`
+   - **Windows**: `C:\Users\your-username\.Easy\settings.json`
 
 2. Open the `settings.json` file
 
@@ -206,7 +206,7 @@ Depending on your client type, follow these steps to configure the proxy server 
 
 4. **Restart CLI** to apply the configuration
 
-#### DeepV Code for VSCode (VSCode Extension)
+#### Easy Code for VSCode (VSCode Extension)
 
 1. Open VSCode extension settings
 2. Search for `Custom Proxy Server Url`
@@ -224,7 +224,7 @@ Depending on your client type, follow these steps to configure the proxy server 
 
 - **POST `/v1/chat/messages`**: Unified chat interface.
 - **POST `/v1/chat/stream`**: Unified streaming chat interface.
-- **POST `/auth/jwt/deepvlab-login`**: Mock login interface, returns test JWT token.
+- **POST `/auth/jwt/Easylab-login`**: Mock login interface, returns test JWT token.
 - **GET `/health`**: Health check endpoint.
 
 ## Production Deployment Best Practices
